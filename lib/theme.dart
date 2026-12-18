@@ -9,13 +9,14 @@ const linkBlue = Color(0xFF5CC3F7);
 /// Surface colours not covered by ColorScheme (sidebar, cards, buttons).
 @immutable
 class Palette extends ThemeExtension<Palette> {
-  const Palette({required this.sidebar, required this.card, required this.button, required this.muted, required this.noteAccent});
+  const Palette({required this.sidebar, required this.card, required this.button, required this.muted, required this.noteAccent, required this.link});
 
   final Color sidebar;
   final Color card;
   final Color button;
   final Color muted;
   final Color noteAccent;
+  final Color link;
 
   static const dark = Palette(
     sidebar: Color(0xFF000000),
@@ -23,6 +24,7 @@ class Palette extends ThemeExtension<Palette> {
     button: Color(0xFF4A4A4A),
     muted: Color(0xFFA3A3A3),
     noteAccent: Color(0xFFEDEDED),
+    link: linkBlue,
   );
   static const light = Palette(
     sidebar: Color(0xFFEDEDED),
@@ -30,11 +32,12 @@ class Palette extends ThemeExtension<Palette> {
     button: Color(0xFFE4E4E4),
     muted: Color(0xFF6B6B6B),
     noteAccent: Color(0xFF3A3A3A),
+    link: Color(0xFF0A7BC2), // darker blue: readable on white
   );
 
   Color accentFor(LinkKind k) => switch (k) {
         LinkKind.youtube => youtubeRed,
-        LinkKind.web => linkBlue,
+        LinkKind.web => link,
         LinkKind.none => noteAccent,
       };
 

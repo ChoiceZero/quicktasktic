@@ -11,6 +11,10 @@ on:
       prerelease:
         required: true
         type: boolean
+      publish:
+        description: false = build and verify only (PR checks)
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -130,6 +134,7 @@ jobs:
           path: dist/*
 
   publish:
+    if: inputs.publish
     needs: [android, linux, windows]
     runs-on: ubuntu-latest
     steps:
