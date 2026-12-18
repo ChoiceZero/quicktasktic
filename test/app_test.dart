@@ -24,7 +24,7 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
-    expect(find.text('Bienvenida'), findsWidgets);
+    expect(find.text('Primeros pasos'), findsWidgets);
 
     await tester.enterText(find.byType(TextField), 'Ver trailer https://youtu.be/abc');
     await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -40,7 +40,7 @@ void main() {
     expect(find.text('2'), findsWidgets); // completed counter
 
     // Expand completed and un-archive.
-    await tester.tap(find.text('COMPLETADAS'));
+    await tester.tap(find.text('Completadas'));
     await tester.pump();
     expect(find.text('Ver trailer'), findsOneWidget);
     final doneCard = find.ancestor(of: find.text('Ver trailer'), matching: find.byType(Row)).first;

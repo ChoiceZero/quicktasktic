@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'models.dart';
 import 'theme.dart';
 
-/// One task as a card: kind icon, title, link, day, and a coloured bottom bar
-/// (red YouTube, blue link, neutral note) so links stand out at a glance.
+/// One task as a card. The bottom stripe names its kind (red YouTube, blue
+/// link, quiet grey note) so links stand out at a glance.
 class TaskCard extends StatelessWidget {
   const TaskCard({
     super.key,
@@ -28,79 +28,88 @@ class TaskCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final theme = Theme.of(context);
+    final light = Theme.of(context).brightness == Brightness.light;
     final accent = p.accentFor(task.kind);
     final done = task.done;
     final day = task.day;
     final overdue = !done && day != null && dateOnly(day).isBefore(dateOnly(DateTime.now()));
 
-    final subtitle = <Widget>[
-      if (task.url != null)
-        Text(
-          task.url!,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: accent, fontStyle: FontStyle.italic, fontSize: 13, decoration: TextDecoration.underline, decorationColor: accent.withValues(alpha: .5)),
-        )
-      else if (task.note.isNotEmpty)
-        Text(task.note.split('\n').first, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.muted, fontSize: 13)),
-      if (day != null || groupLabel != null)
-        Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Wrap(spacing: 6, runSpacing: 4, children: [
-            if (day != null) _Chip(icon: Icons.event, label: dayLabel(day), color: overdue ? youtubeRed : p.muted),
-            if (groupLabel != null) _Chip(icon: Icons.folder_outlined, label: groupLabel!, color: p.muted),
-          ]),
-        ),
+    final meta = <Widget>[
+      if (day != null) _Meta(icon: Icons.event_outlined, label: dayLabel(day), color: overdue ? p.negative : p.muted),
+      if (groupLabel != null) _Meta(icon: Icons.folder_outlined, label: groupLabel!, color: p.muted),
     ];
 
-    return Opacity(
-      opacity: done ? .62 : 1,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: light && !done ? const [BoxShadow(color: Color(0x0D000000), blurRadius: 2, offset: Offset(0, 1))] : null,
+      ),
       child: Material(
-        color: p.card,
-        borderRadius: BorderRadius.circular(10),
+        color: done ? Colors.transparent : p.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: p.hairline)),
         clipBehavior: Clip.antiAlias,
-        elevation: theme.brightness == Brightness.light ? 1 : 0,
-        shadowColor: Colors.black26,
         child: InkWell(
           onTap: onTap,
+          hoverColor: p.hairline,
           child: Column(children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(4, 10, 8, 10),
+              padding: const EdgeInsets.fromLTRB(4, 8, 8, 8),
               child: Row(children: [
                 IconButton(
                   tooltip: done ? 'Marcar como pendiente' : 'Completar',
                   onPressed: onToggle,
-                  icon: Icon(done ? Icons.check_circle : Icons.radio_button_unchecked, color: done ? brand : p.muted, size: 26),
+                  icon: Icon(
+                    done ? Icons.check_circle : Icons.radio_button_unchecked,
+                    color: done ? brand : p.muted,
+                    size: 20,
+                  ),
                 ),
-                _KindIcon(kind: task.kind, accent: accent),
-                const SizedBox(width: 14),
+                _KindIcon(kind: task.kind, accent: accent, muted: done ? p.muted : null),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(
                       task.title,
                       style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                        height: 1.35,
+                        fontWeight: FontWeight.w500,
+                        color: done ? p.secondary : p.text,
                         decoration: done ? TextDecoration.lineThrough : null,
+                        decorationColor: p.muted,
                       ),
                     ),
-                    ...subtitle,
+                    if (task.url != null)
+                      Text(
+                        task.url!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 13, height: 1.5, color: done ? p.muted : accent),
+                      )
+                    else if (task.note.isNotEmpty)
+                      Text(
+                        task.note.split('\n').first,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 13, height: 1.5, color: p.secondary),
+                      ),
+                    if (meta.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Wrap(spacing: 12, runSpacing: 4, children: meta),
+                      ),
                   ]),
                 ),
                 const SizedBox(width: 8),
                 if (done)
-                  _SquareButton(icon: Icons.unarchive_outlined, tooltip: 'Desarchivar', onPressed: onToggle)
+                  IconButton(tooltip: 'Desarchivar', onPressed: onToggle, icon: const Icon(Icons.unarchive_outlined))
                 else
-                  _SquareButton(icon: Icons.edit_outlined, tooltip: 'Editar', onPressed: onEdit),
-                if (onDelete != null) ...[
-                  const SizedBox(width: 8),
-                  _SquareButton(icon: Icons.close, tooltip: 'Eliminar', onPressed: onDelete!),
-                ],
+                  IconButton(tooltip: 'Editar', onPressed: onEdit, icon: const Icon(Icons.edit_outlined)),
+                if (onDelete != null) IconButton(tooltip: 'Eliminar', onPressed: onDelete, icon: const Icon(Icons.close)),
                 ?dragHandle,
               ]),
             ),
-            Container(height: 4, color: done ? p.button : accent),
+            if (!done) Container(height: 3, color: accent),
           ]),
         ),
       ),
@@ -109,44 +118,33 @@ class TaskCard extends StatelessWidget {
 }
 
 class _KindIcon extends StatelessWidget {
-  const _KindIcon({required this.kind, required this.accent});
+  const _KindIcon({required this.kind, required this.accent, this.muted});
   final LinkKind kind;
   final Color accent;
 
-  @override
-  Widget build(BuildContext context) => switch (kind) {
-        LinkKind.youtube => Container(
-            width: 40,
-            height: 28,
-            decoration: BoxDecoration(color: youtubeRed, borderRadius: BorderRadius.circular(8)),
-            child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 24),
-          ),
-        LinkKind.web => SizedBox(width: 40, child: Icon(Icons.link_rounded, color: accent, size: 32)),
-        LinkKind.none => SizedBox(width: 40, child: Icon(Icons.description_outlined, color: accent, size: 30)),
-      };
-}
-
-class _SquareButton extends StatelessWidget {
-  const _SquareButton({required this.icon, required this.tooltip, required this.onPressed});
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onPressed;
+  /// Set on completed cards: the icon drops its colour.
+  final Color? muted;
 
   @override
-  Widget build(BuildContext context) => IconButton(
-        tooltip: tooltip,
-        onPressed: onPressed,
-        style: IconButton.styleFrom(
-          backgroundColor: context.palette.button,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          fixedSize: const Size(40, 40),
+  Widget build(BuildContext context) => SizedBox(
+        width: 32,
+        child: Center(
+          child: switch (kind) {
+            LinkKind.youtube => Container(
+                width: 28,
+                height: 20,
+                decoration: BoxDecoration(color: muted ?? accent, borderRadius: BorderRadius.circular(6)),
+                child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 16),
+              ),
+            LinkKind.web => Icon(Icons.link, color: muted ?? accent, size: 20),
+            LinkKind.none => Icon(Icons.notes, color: context.palette.muted, size: 20),
+          },
         ),
-        icon: Icon(icon, size: 20),
       );
 }
 
-class _Chip extends StatelessWidget {
-  const _Chip({required this.icon, required this.label, required this.color});
+class _Meta extends StatelessWidget {
+  const _Meta({required this.icon, required this.label, required this.color});
   final IconData icon;
   final String label;
   final Color color;
@@ -155,6 +153,6 @@ class _Chip extends StatelessWidget {
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(icon, size: 14, color: color),
         const SizedBox(width: 4),
-        Text(label, style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.w600)),
+        Text(label, style: TextStyle(fontSize: 12, height: 1.35, color: color, fontFeatures: tabular)),
       ]);
 }

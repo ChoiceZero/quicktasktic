@@ -55,13 +55,13 @@ class SettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return Scaffold(
-      appBar: AppBar(title: const Text('Configuración', style: TextStyle(fontWeight: FontWeight.w800))),
+      appBar: AppBar(title: const Text('Configuración')),
       body: ListenableBuilder(
         listenable: store,
         builder: (context, _) => Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
-            child: ListView(padding: const EdgeInsets.all(16), children: [
+            child: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 32), children: [
               const _Section('Apariencia'),
               _Card(children: [
                 ListTile(
@@ -71,9 +71,9 @@ class SettingsPage extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 8),
                     child: SegmentedButton<ThemeMode>(
                       segments: const [
-                        ButtonSegment(value: ThemeMode.system, label: Text('Sistema'), icon: Icon(Icons.brightness_auto)),
-                        ButtonSegment(value: ThemeMode.light, label: Text('Claro'), icon: Icon(Icons.light_mode)),
-                        ButtonSegment(value: ThemeMode.dark, label: Text('Oscuro'), icon: Icon(Icons.dark_mode)),
+                        ButtonSegment(value: ThemeMode.system, label: Text('Sistema'), icon: Icon(Icons.brightness_auto_outlined, size: 18)),
+                        ButtonSegment(value: ThemeMode.light, label: Text('Claro'), icon: Icon(Icons.light_mode_outlined, size: 18)),
+                        ButtonSegment(value: ThemeMode.dark, label: Text('Oscuro'), icon: Icon(Icons.dark_mode_outlined, size: 18)),
                       ],
                       selected: {store.themeMode},
                       onSelectionChanged: (s) {
@@ -116,19 +116,19 @@ class SettingsPage extends StatelessWidget {
                   isThreeLine: true,
                 ),
                 ListTile(
-                  leading: const Icon(Icons.upload_file),
+                  leading: const Icon(Icons.upload_file_outlined),
                   title: const Text('Exportar copia de seguridad'),
                   subtitle: const Text('Guarda un archivo .json con todos tus grupos'),
                   onTap: () => _export(context),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.download),
+                  leading: const Icon(Icons.download_outlined),
                   title: const Text('Importar copia de seguridad'),
                   onTap: () => _import(context),
                 ),
                 ListTile(
-                  leading: Icon(Icons.delete_forever_outlined, color: youtubeRed),
-                  title: Text('Borrar todos los datos', style: TextStyle(color: youtubeRed)),
+                  leading: Icon(Icons.delete_forever_outlined, color: p.negative),
+                  title: Text('Borrar todos los datos', style: TextStyle(color: p.negative)),
                   onTap: () => _clear(context),
                 ),
               ]),
@@ -156,8 +156,8 @@ class _Section extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(8, 20, 8, 8),
-        child: Text(text.toUpperCase(), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: context.palette.muted)),
+        padding: const EdgeInsets.fromLTRB(4, 24, 4, 8),
+        child: Text(text, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: context.palette.secondary)),
       );
 }
 
@@ -168,7 +168,7 @@ class _Card extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
         color: context.palette.card,
-        borderRadius: BorderRadius.circular(12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: context.palette.hairline)),
         clipBehavior: Clip.antiAlias,
         child: Column(children: children),
       );

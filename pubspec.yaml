@@ -29,9 +29,7 @@ flutter:
     - family: OpenSans
       fonts:
         - asset: assets/fonts/OpenSans-400.ttf
+        - asset: assets/fonts/OpenSans-500.ttf
+          weight: 500
         - asset: assets/fonts/OpenSans-600.ttf
           weight: 600
-        - asset: assets/fonts/OpenSans-700.ttf
-          weight: 700
-        - asset: assets/fonts/OpenSans-800.ttf
-          weight: 800

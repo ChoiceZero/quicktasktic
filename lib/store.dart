@@ -82,7 +82,7 @@ class AppStore extends ChangeNotifier {
   Future<void> flush() => _pending;
 
   void _seed() {
-    final welcome = Group(id: newId(), name: 'Bienvenida', emoji: '👋', tasks: [
+    final welcome = Group(id: newId(), name: 'Primeros pasos', icon: 'flag', tasks: [
       Task.create(title: 'Pega un enlace en la barra de arriba para crear una tarea'),
       Task.create(title: 'Vídeo para ver luego', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'),
       Task.create(title: 'Repositorio del proyecto', url: 'https://github.com/ChoiceZero/quicktasktic'),
@@ -93,7 +93,7 @@ class AppStore extends ChangeNotifier {
     welcome.done.add(done);
     groups.addAll([
       welcome,
-      Group(id: newId(), name: 'Cumpleaños', emoji: '🎂', tasks: [
+      Group(id: newId(), name: 'Cumpleaños', icon: 'cake', tasks: [
         Task.create(title: 'Comprar la tarta', day: DateTime.now().add(const Duration(days: 1))),
         Task.create(title: 'Enviar invitaciones'),
       ]),
@@ -107,8 +107,8 @@ class AppStore extends ChangeNotifier {
     return null;
   }
 
-  Group addGroup(String name, String emoji) {
-    final g = Group(id: newId(), name: name, emoji: emoji);
+  Group addGroup(String name, String icon) {
+    final g = Group(id: newId(), name: name, icon: icon);
     groups.add(g);
     changed();
     return g;

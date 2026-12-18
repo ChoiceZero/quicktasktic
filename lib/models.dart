@@ -92,13 +92,14 @@ class Task {
 }
 
 class Group {
-  Group({required this.id, required this.name, this.emoji = '', List<Task>? tasks, List<Task>? done})
+  Group({required this.id, required this.name, this.icon = 'folder', List<Task>? tasks, List<Task>? done})
       : tasks = tasks ?? [],
         done = done ?? [];
 
   final String id;
   String name;
-  String emoji;
+  /// Key into `groupIcons` (theme.dart).
+  String icon;
 
   /// Pending tasks, in the user's order.
   final List<Task> tasks;
@@ -109,7 +110,7 @@ class Group {
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
-        if (emoji.isNotEmpty) 'emoji': emoji,
+        'icon': icon,
         'tasks': tasks.map((t) => t.toJson()).toList(),
         'done': done.map((t) => t.toJson()).toList(),
       };
@@ -117,7 +118,7 @@ class Group {
   factory Group.fromJson(Map<String, dynamic> j) => Group(
         id: j['id'] as String,
         name: j['name'] as String,
-        emoji: (j['emoji'] as String?) ?? '',
+        icon: (j['icon'] as String?) ?? 'folder',
         tasks: [for (final t in (j['tasks'] as List? ?? [])) Task.fromJson(t as Map<String, dynamic>)],
         done: [for (final t in (j['done'] as List? ?? [])) Task.fromJson(t as Map<String, dynamic>)],
       );

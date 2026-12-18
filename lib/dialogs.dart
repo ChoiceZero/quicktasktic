@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'models.dart';
+import 'theme.dart';
 
 Future<bool> confirm(BuildContext context, String title, String body, {String action = 'Eliminar'}) async =>
     await showDialog<bool>(
@@ -16,46 +17,56 @@ Future<bool> confirm(BuildContext context, String title, String body, {String ac
     ) ??
     false;
 
-/// Creates or edits a group. Returns (name, emoji) or null when cancelled.
+/// Creates or edits a group. Returns (name, icon key) or null when cancelled.
 Future<(String, String)?> editGroup(BuildContext context, {Group? group}) {
   final name = TextEditingController(text: group?.name);
-  final emoji = TextEditingController(text: group?.emoji);
+  var icon = group?.icon ?? 'folder';
   return showDialog<(String, String)>(
     context: context,
-    builder: (c) {
+    builder: (c) => StatefulBuilder(builder: (c, setState) {
+      final p = c.palette;
       void submit() {
         if (name.text.trim().isEmpty) return;
-        Navigator.pop(c, (name.text.trim(), emoji.text.trim()));
+        Navigator.pop(c, (name.text.trim(), icon));
       }
 
       return AlertDialog(
         title: Text(group == null ? 'Nuevo grupo' : 'Editar grupo'),
-        content: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(
-            width: 72,
-            child: TextField(
-              controller: emoji,
-              textAlign: TextAlign.center,
-              maxLength: 2,
-              decoration: const InputDecoration(labelText: 'Icono', hintText: '🎂', counterText: ''),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: TextField(
+        content: SizedBox(
+          width: 360,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            TextField(
               controller: name,
               autofocus: true,
               decoration: const InputDecoration(labelText: 'Nombre', hintText: 'Cumpleaños'),
               onSubmitted: (_) => submit(),
             ),
-          ),
-        ]),
+            const SizedBox(height: 20),
+            Text('Icono', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: p.muted)),
+            const SizedBox(height: 8),
+            Wrap(spacing: 4, runSpacing: 4, children: [
+              for (final MapEntry(:key, :value) in groupIcons.entries)
+                IconButton(
+                  tooltip: value.$2,
+                  isSelected: key == icon,
+                  onPressed: () => setState(() => icon = key),
+                  style: IconButton.styleFrom(
+                    fixedSize: const Size(40, 40),
+                    backgroundColor: key == icon ? p.raised : null,
+                    foregroundColor: key == icon ? brand : p.secondary,
+                    side: key == icon ? BorderSide(color: p.hairline) : null,
+                  ),
+                  icon: Icon(value.$1, size: 18),
+                ),
+            ]),
+          ]),
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancelar')),
           FilledButton(onPressed: submit, child: Text(group == null ? 'Crear' : 'Guardar')),
         ],
       );
-    },
+    }),
   );
 }
 
@@ -123,7 +134,7 @@ class _TaskEditorState extends State<_TaskEditor> {
             TextField(
               controller: url,
               keyboardType: TextInputType.url,
-              decoration: const InputDecoration(labelText: 'Enlace (opcional)', prefixIcon: Icon(Icons.link)),
+              decoration: const InputDecoration(labelText: 'Enlace (opcional)', prefixIcon: Icon(Icons.link, size: 18)),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -137,7 +148,7 @@ class _TaskEditorState extends State<_TaskEditor> {
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: _pickDay,
-                  icon: const Icon(Icons.event),
+                  icon: const Icon(Icons.event_outlined, size: 18),
                   label: Text(d == null ? 'Asignar a un día' : dayLabel(d)),
                 ),
               ),

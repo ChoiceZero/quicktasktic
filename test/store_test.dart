@@ -64,7 +64,7 @@ void main() {
   });
 
   test('saves and reloads from disk', () async {
-    final g = store.addGroup('Cumple', '🎂');
+    final g = store.addGroup('Cumple', 'cake');
     store.addTask(g, Task.create(title: 'Tarta', url: 'youtu.be/x', day: DateTime(2026, 12, 24)));
     store.complete(g, g.tasks.first);
     store.themeMode = .light;
@@ -74,7 +74,7 @@ void main() {
     final again = AppStore(store.file);
     await again.load();
     final g2 = again.groups.last;
-    expect((g2.name, g2.emoji), ('Cumple', '🎂'));
+    expect((g2.name, g2.icon), ('Cumple', 'cake'));
     expect(g2.done.single.url, 'https://youtu.be/x');
     expect(g2.done.single.day, DateTime(2026, 12, 24));
     expect(again.themeMode.name, 'light');

@@ -37,11 +37,11 @@ class AboutPage extends StatelessWidget {
         context,
         MaterialPageRoute(
           builder: (_) => Scaffold(
-            appBar: AppBar(title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800))),
+            appBar: AppBar(title: Text(title)),
             body: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 720),
-                child: ListView(padding: const EdgeInsets.all(20), children: [SelectableText(body, style: const TextStyle(fontSize: 15, height: 1.5))]),
+                child: ListView(padding: const EdgeInsets.fromLTRB(24, 8, 24, 32), children: [SelectableText(body, style: const TextStyle(fontSize: 15, height: 1.6))]),
               ),
             ),
           ),
@@ -53,22 +53,28 @@ class AboutPage extends StatelessWidget {
     final p = context.palette;
     Widget card(List<Widget> children) => Padding(
           padding: const EdgeInsets.only(bottom: 16),
-          child: Material(color: p.card, borderRadius: BorderRadius.circular(12), clipBehavior: Clip.antiAlias, child: Column(children: children)),
+          child: Material(
+            color: p.card,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: p.hairline)),
+            clipBehavior: Clip.antiAlias,
+            child: Column(children: children),
+          ),
         );
     return Scaffold(
-      appBar: AppBar(title: const Text('Acerca de', style: TextStyle(fontWeight: FontWeight.w800))),
+      appBar: AppBar(title: const Text('Acerca de')),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
           child: ListView(padding: const EdgeInsets.all(16), children: [
-            const SizedBox(height: 12),
-            const Center(child: AppLogo(size: 88)),
             const SizedBox(height: 16),
-            const Center(child: Text('Quicktasktic', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800))),
-            Center(child: Text('Versión $version', style: TextStyle(color: p.muted))),
-            const SizedBox(height: 8),
-            Center(child: Text('Tareas por grupos, como tarjetas. 100% local.', style: TextStyle(color: p.muted), textAlign: TextAlign.center)),
-            const SizedBox(height: 24),
+            const Center(child: AppLogo(size: 64)),
+            const SizedBox(height: 16),
+            const Center(child: Text('Quicktasktic', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600))),
+            const SizedBox(height: 4),
+            Center(child: Text('Versión $version', style: TextStyle(color: p.muted, fontSize: 13, fontFeatures: tabular))),
+            const SizedBox(height: 12),
+            Center(child: Text('Tareas y enlaces por grupos, en este dispositivo', style: TextStyle(color: p.secondary), textAlign: TextAlign.center)),
+            const SizedBox(height: 32),
             card([
               ListTile(
                 leading: const Icon(Icons.person_outline),
@@ -87,9 +93,9 @@ class AboutPage extends StatelessWidget {
             ]),
             card([
               ListTile(
-                leading: const Icon(Icons.favorite, color: brand),
+                leading: const Icon(Icons.favorite_outline),
                 title: const Text('Apóyame'),
-                subtitle: const Text('Dale una estrella al proyecto o compártelo. ¡Ayuda mucho!'),
+                subtitle: const Text('Dale una estrella al proyecto o compártelo'),
                 trailing: const Icon(Icons.open_in_new, size: 18),
                 onTap: () => _open(repoUrl),
               ),
@@ -104,7 +110,7 @@ class AboutPage extends StatelessWidget {
               ListTile(
                 leading: const Icon(Icons.privacy_tip_outlined),
                 title: const Text('Privacidad'),
-                subtitle: const Text('Sin conexión, sin datos recogidos'),
+                subtitle: const Text('Sin conexión y sin datos recogidos'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _text(context, 'Privacidad', privacyText),
               ),
@@ -122,7 +128,7 @@ class AboutPage extends StatelessWidget {
                 onTap: () => showLicensePage(context: context, applicationName: 'Quicktasktic', applicationVersion: version),
               ),
             ]),
-            Center(child: Text('© 2026 $developer', style: TextStyle(color: p.muted, fontSize: 13))),
+            Center(child: Text('© 2026 $developer', style: TextStyle(color: p.muted, fontSize: 12))),
             const SizedBox(height: 24),
           ]),
         ),
