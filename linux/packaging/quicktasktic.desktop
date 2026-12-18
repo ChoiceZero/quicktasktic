@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Quicktasktic
+Comment=Tareas por grupos, 100% local
+Exec=quicktasktic
+Icon=quicktasktic
+Terminal=false
+Categories=Office;ProjectManagement;Utility;
+StartupWMClass=com.choicezero.quicktasktic

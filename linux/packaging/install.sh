@@ -1,0 +1,11 @@
+#!/bin/sh
+# Installs Quicktasktic for the current user (~/.local). Run from the extracted folder.
+set -e
+here=$(cd "$(dirname "$0")" && pwd)
+dest="$HOME/.local/opt/quicktasktic"
+mkdir -p "$dest" "$HOME/.local/bin" "$HOME/.local/share/applications" "$HOME/.local/share/icons/hicolor/256x256/apps"
+cp -r "$here"/. "$dest/"
+ln -sf "$dest/quicktasktic" "$HOME/.local/bin/quicktasktic"
+cp "$here/quicktasktic.png" "$HOME/.local/share/icons/hicolor/256x256/apps/quicktasktic.png"
+sed "s|^Exec=.*|Exec=$dest/quicktasktic|" "$here/quicktasktic.desktop" > "$HOME/.local/share/applications/quicktasktic.desktop"
+echo "Quicktasktic instalado. Búscalo en tu menú de aplicaciones."

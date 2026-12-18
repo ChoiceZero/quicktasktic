@@ -1,0 +1,17 @@
+# Stable release: push a tag like v1.2.0 (pubspec version should match).
+name: Release
+
+on:
+  push:
+    tags: ['v*', '!v*-*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    uses: ./.github/workflows/build.yml
+    secrets: inherit
+    with:
+      tag: ${{ github.ref_name }}
+      prerelease: false

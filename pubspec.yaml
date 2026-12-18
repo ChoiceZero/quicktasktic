@@ -1,0 +1,37 @@
+name: quicktasktic
+description: "Tareas por grupos, 100% local."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  file_picker: ^13.6.3
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  package_info_plus: ^10.2.2
+  path_provider: ^2.1.7
+  url_launcher: ^6.3.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/fonts/OFL.txt
+  fonts:
+    - family: OpenSans
+      fonts:
+        - asset: assets/fonts/OpenSans-400.ttf
+        - asset: assets/fonts/OpenSans-600.ttf
+          weight: 600
+        - asset: assets/fonts/OpenSans-700.ttf
+          weight: 700
+        - asset: assets/fonts/OpenSans-800.ttf
+          weight: 800

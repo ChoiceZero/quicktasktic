@@ -2,4 +2,42 @@
 
 # Quicktasktic
 
-Created in [T3 Code](https://t3.codes).
+Tareas por grupos, como tarjetas. Android, Windows y Linux. 100% local: sin cuentas, sin Internet, sin telemetría.
+
+- **Grupos → tareas.** Crea grupos (p. ej. «🎂 Cumpleaños») y añade tareas como tarjetas. Arrastra para ordenar.
+- **Completadas abajo.** Al completar una tarea baja a la sección plegable «Completadas»; desde ahí puedes desarchivarla.
+- **Enlaces diferenciados.** Pega un enlace en la barra: YouTube sale en rojo, otros enlaces en azul, notas en neutro.
+- **Agenda.** Asigna un día a cualquier tarea y míralas todas ordenadas por día (con atrasadas).
+- **Configuración.** Tema claro/oscuro/sistema, copia de seguridad JSON (exportar/importar), borrar datos.
+- **Acerca de.** Desarrollador, apoyo, privacidad, licencia y licencias de terceros.
+
+## Descargas
+
+Ver [Releases](../../releases): APK firmados (arm64, armv7, x86_64, universal), `.zip` de Windows y `.tar.gz` de Linux (incluye `install.sh`).
+
+- **Release estable:** se publica al subir una etiqueta `vX.Y.Z` (`.github/workflows/release.yml`).
+- **Pre-release:** se publica en cada push a `main` como `vX.Y.Z-pre.N` (`.github/workflows/prerelease.yml`).
+
+## Desarrollo
+
+```sh
+flutter pub get
+flutter test
+flutter run -d linux   # o windows / un dispositivo Android
+```
+
+### Firma de Android
+
+Local: `android/key.properties` (ignorado por git) con `storeFile`, `storePassword`, `keyAlias`, `keyPassword`.
+Sin él, `--release` firma con la clave debug.
+
+CI: secretos del repositorio `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+
+## Privacidad
+
+La app no pide permiso de Internet. Los datos viven en un único archivo JSON en el dispositivo
+(`quicktasktic.json` en la carpeta de soporte de la app).
+
+## Licencia
+
+[MIT](LICENSE) © 2026 Unax Martinez Llorente

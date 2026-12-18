@@ -1,0 +1,120 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:quicktasktic/models.dart';
+import 'package:quicktasktic/store.dart';
+
+void main() {
+  late Directory dir;
+  late AppStore store;
+
+  setUp(() async {
+    dir = await Directory.systemTemp.createTemp('qtt');
+    store = AppStore(File('${dir.path}/data.json'));
+    await store.load(); // first run seeds sample data
+  });
+  tearDown(() async {
+    await store.flush();
+    await dir.delete(recursive: true);
+  });
+
+  test('link kinds', () {
+    expect(linkKindOf('https://www.youtube.com/watch?v=x'), LinkKind.youtube);
+    expect(linkKindOf('https://youtu.be/x'), LinkKind.youtube);
+    expect(linkKindOf('https://m.youtube.com/x'), LinkKind.youtube);
+    expect(linkKindOf('https://notyoutube.com/x'), LinkKind.web);
+    expect(linkKindOf(null), LinkKind.none);
+  });
+
+  test('quick add splits url from title', () {
+    final a = Task.fromInput('Retro games https://www.romsgames.net/');
+    expect((a.title, a.url), ('Retro games', 'https://www.romsgames.net/'));
+    final b = Task.fromInput('www.example.com/page');
+    expect((b.title, b.url), ('example.com/page', 'https://www.example.com/page'));
+    final c = Task.fromInput('  Comprar pan ');
+    expect((c.title, c.url), ('Comprar pan', null));
+  });
+
+  test('complete moves to done, restore brings back, undo index', () {
+    final g = store.addGroup('Test', '');
+    final t1 = Task.create(title: '1'), t2 = Task.create(title: '2');
+    store.addTask(g, t2);
+    store.addTask(g, t1); // newest on top: [1, 2]
+    store.complete(g, t1);
+    expect(g.tasks, [t2]);
+    expect(g.done.first, t1);
+    expect(t1.done, isTrue);
+    store.restore(g, t1, at: 0);
+    expect(g.tasks, [t1, t2]);
+    expect(g.done, isEmpty);
+    expect(t1.done, isFalse);
+  });
+
+  test('reorder uses final index; remove returns working undo', () {
+    final g = store.addGroup('Test', '');
+    for (final n in ['c', 'b', 'a']) {
+      store.addTask(g, Task.create(title: n));
+    }
+    store.reorderTasks(g, 0, 2);
+    expect(g.tasks.map((t) => t.title), ['b', 'c', 'a']);
+    final undo = store.removeTask(g, g.tasks[1]);
+    expect(g.tasks.map((t) => t.title), ['b', 'a']);
+    undo();
+    expect(g.tasks.map((t) => t.title), ['b', 'c', 'a']);
+  });
+
+  test('saves and reloads from disk', () async {
+    final g = store.addGroup('Cumple', '🎂');
+    store.addTask(g, Task.create(title: 'Tarta', url: 'youtu.be/x', day: DateTime(2026, 12, 24)));
+    store.complete(g, g.tasks.first);
+    store.themeMode = .light;
+    store.changed();
+    await store.flush();
+
+    final again = AppStore(store.file);
+    await again.load();
+    final g2 = again.groups.last;
+    expect((g2.name, g2.emoji), ('Cumple', '🎂'));
+    expect(g2.done.single.url, 'https://youtu.be/x');
+    expect(g2.done.single.day, DateTime(2026, 12, 24));
+    expect(again.themeMode.name, 'light');
+  });
+
+  test('corrupt file is kept aside, not overwritten', () async {
+    await store.file.writeAsString('{not json');
+    final s = AppStore(store.file);
+    await s.load();
+    expect(s.groups, isEmpty);
+    expect(dir.listSync().any((f) => f.path.contains('.corrupt-')), isTrue);
+  });
+
+  test('import rejects foreign json and keeps data', () {
+    final before = store.groups.length;
+    expect(() => store.importJson('{"groups": []}'), throwsFormatException);
+    expect(store.groups.length, before);
+    final backup = store.exportJson();
+    store.clearAll();
+    store.importJson(backup);
+    expect(store.groups.length, before);
+  });
+
+  test('agenda sorts by day and counts due today', () {
+    store.clearAll();
+    final g = store.addGroup('G', '');
+    final now = DateTime.now();
+    store.addTask(g, Task.create(title: 'later', day: now.add(const Duration(days: 3))));
+    store.addTask(g, Task.create(title: 'late', day: now.subtract(const Duration(days: 2))));
+    store.addTask(g, Task.create(title: 'today', day: now));
+    store.addTask(g, Task.create(title: 'none'));
+    expect(store.agenda().map((e) => e.$2.title), ['late', 'today', 'later']);
+    expect(store.dueTodayCount, 2);
+  });
+
+  test('day labels', () {
+    final now = DateTime(2026, 12, 18);
+    expect(dayLabel(DateTime(2026, 12, 18, 15), now: now), 'Hoy');
+    expect(dayLabel(DateTime(2026, 12, 19), now: now), 'Mañana');
+    expect(dayLabel(DateTime(2026, 12, 21), now: now), 'lunes 21 dic');
+    expect(dayLabel(DateTime(2027, 1, 4), now: now), 'lunes 4 ene 2027');
+  });
+}
