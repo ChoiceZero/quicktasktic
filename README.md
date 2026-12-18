@@ -29,8 +29,11 @@ Tareas por grupos, como tarjetas. Android, Windows y Linux. 100% local: sin cuen
 
 Ver [Releases](../../releases): APK firmados (arm64, armv7, x86_64, universal), `.zip` de Windows y `.tar.gz` de Linux (incluye `install.sh`).
 
-- **Release estable:** se publica al subir una etiqueta `vX.Y.Z` (`.github/workflows/release.yml`).
-- **Pre-release:** se publica en cada push a `main` como `vX.Y.Z-pre.N` (`.github/workflows/prerelease.yml`).
+Todos los workflows son manuales: *Actions → (workflow) → Run workflow*.
+
+- **Release estable:** `.github/workflows/release.yml`; pide la etiqueta `vX.Y.Z` y la crea en el commit de la rama elegida.
+- **Pre-release:** `.github/workflows/prerelease.yml`; publica `vX.Y.Z-pre.N`.
+- **CI:** `.github/workflows/ci.yml`; analyze, tests y build de las 3 plataformas sin publicar.
 
 ## Desarrollo
 

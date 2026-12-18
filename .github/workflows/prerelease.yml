@@ -1,9 +1,7 @@
-# Pre-release on every push to main (or by hand): v<pubspec version>-pre.<run number>.
+# Manual only: Actions > Pre-release > Run workflow. Tag: v<pubspec version>-pre.<run number>.
 name: Pre-release
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 concurrency:

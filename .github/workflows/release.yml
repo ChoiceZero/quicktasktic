@@ -1,17 +1,31 @@
-# Stable release: push a tag like v1.2.0 (pubspec version should match).
+# Manual only: Actions > Release > Run workflow. Creates the tag (vX.Y.Z, should match pubspec) on the chosen branch's commit.
 name: Release
 
 on:
-  push:
-    tags: ['v*', '!v*-*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Stable tag, e.g. v1.2.0
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Tag must look like v1.2.0, got '$TAG'"; exit 1; }
+
   release:
+    needs: check
     uses: ./.github/workflows/build.yml
     secrets: inherit
     with:
-      tag: ${{ github.ref_name }}
+      tag: ${{ inputs.tag }}
       prerelease: false
