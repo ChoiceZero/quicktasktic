@@ -11,6 +11,14 @@ Tareas por grupos, como tarjetas. Android, Windows y Linux. 100% local: sin cuen
 - **Configuración.** Tema claro/oscuro/sistema, copia de seguridad JSON (exportar/importar), borrar datos.
 - **Acerca de.** Desarrollador, apoyo, privacidad, licencia y licencias de terceros.
 
+## Capturas
+
+<img src="docs/screenshots/escritorio-oscuro.png" width="600" alt="Escritorio, tema oscuro">
+<img src="docs/screenshots/movil-completadas.png" width="200" alt="Móvil con completadas desplegadas">
+
+<img src="docs/screenshots/escritorio-claro.png" width="400" alt="Tema claro"> <img src="docs/screenshots/agenda.png" width="400" alt="Agenda por días">
+<img src="docs/screenshots/configuracion.png" width="400" alt="Configuración"> <img src="docs/screenshots/acerca-de.png" width="400" alt="Acerca de">
+
 ## Descargas
 
 Ver [Releases](../../releases): APK firmados (arm64, armv7, x86_64, universal), `.zip` de Windows y `.tar.gz` de Linux (incluye `install.sh`).
