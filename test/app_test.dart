@@ -26,7 +26,7 @@ void main() {
     await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
     expect(find.text('Primeros pasos'), findsWidgets);
 
-    await tester.enterText(find.byType(TextField), 'Ver trailer https://youtu.be/abc');
+    await tester.enterText(find.widgetWithText(TextField, 'Añadir tarea o pegar un enlace'), 'Ver trailer https://youtu.be/abc');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
     expect(find.text('Ver trailer'), findsOneWidget);

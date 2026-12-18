@@ -11,37 +11,34 @@ const quick = Duration(milliseconds: 160);
 
 const tabular = [FontFeature.tabularFigures()];
 
-/// Line icons a group can use. Stored by key in the group's JSON.
-const groupIcons = <String, (IconData, String)>{
-  'folder': (Icons.folder_outlined, 'Carpeta'),
-  'flag': (Icons.flag_outlined, 'Bandera'),
-  'cake': (Icons.cake_outlined, 'Tarta'),
-  'star': (Icons.star_outline, 'Estrella'),
-  'work': (Icons.work_outline, 'Trabajo'),
-  'home': (Icons.home_outlined, 'Casa'),
-  'cart': (Icons.shopping_cart_outlined, 'Compras'),
-  'gift': (Icons.card_giftcard_outlined, 'Regalo'),
-  'play': (Icons.play_circle_outline, 'Vídeo'),
-  'book': (Icons.menu_book_outlined, 'Libro'),
-  'game': (Icons.sports_esports_outlined, 'Juegos'),
-  'travel': (Icons.flight_outlined, 'Viaje'),
-  'fitness': (Icons.fitness_center_outlined, 'Deporte'),
-  'idea': (Icons.lightbulb_outline, 'Idea'),
-  'music': (Icons.music_note_outlined, 'Música'),
-  'heart': (Icons.favorite_outline, 'Favorito'),
+/// Figures, counts, URLs and meta.
+const mono = 'GeistMono';
+
+/// Group dot colours, stored by key in the group's JSON. Labels for a11y.
+const groupColors = <String, (Color, String)>{
+  'blue': (Color(0xFF6E8BFF), 'Azul'),
+  'green': (Color(0xFF4CC38A), 'Verde'),
+  'amber': (Color(0xFFF2C14E), 'Ámbar'),
+  'pink': (Color(0xFFEC6A9A), 'Rosa'),
+  'violet': (Color(0xFFA48BFA), 'Violeta'),
+  'teal': (Color(0xFF3FC1C9), 'Turquesa'),
+  'orange': (Color(0xFFF28C4E), 'Naranja'),
+  'grey': (Color(0xFF8E8E93), 'Gris'),
 };
 
-IconData groupIcon(String key) => (groupIcons[key] ?? groupIcons['folder']!).$1;
+Color groupColor(String key) => (groupColors[key] ?? groupColors['blue']!).$1;
 
 /// Graphite neutral ramp + the card-kind colours. Surfaces stay grey so the
-/// link stripes (red YouTube, blue web) are the colour on screen.
+/// link stripes (red YouTube, blue web) and group dots carry the colour.
 @immutable
 class Palette extends ThemeExtension<Palette> {
   const Palette({
     required this.sidebar,
     required this.page,
     required this.card,
+    required this.cardTop,
     required this.raised,
+    required this.raisedTop,
     required this.hairline,
     required this.text,
     required this.secondary,
@@ -55,7 +52,11 @@ class Palette extends ThemeExtension<Palette> {
   final Color sidebar;
   final Color page;
   final Color card;
+
+  /// Top of the card's tone shift (a lighter step of [card]).
+  final Color cardTop;
   final Color raised;
+  final Color raisedTop;
   final Color hairline;
   final Color text;
   final Color secondary;
@@ -67,23 +68,27 @@ class Palette extends ThemeExtension<Palette> {
 
   static const dark = Palette(
     sidebar: Color(0xFF0F0F10),
-    page: Color(0xFF141415),
-    card: Color(0xFF1C1C1E),
-    raised: Color(0xFF262628),
+    page: Color(0xFF131314),
+    card: Color(0xFF18181A),
+    cardTop: Color(0xFF1D1D1F),
+    raised: Color(0xFF222224),
+    raisedTop: Color(0xFF2B2B2D),
     hairline: Color(0x17EDEDED), // primary text at 9%
     text: Color(0xFFEDEDED),
     secondary: Color(0xFFA1A1A6),
-    muted: Color(0xFF85858B),
+    muted: Color(0xFF7C7C82),
     link: Color(0xFF5CC3F7),
     youtube: Color(0xFFFF4D4D),
-    noteStripe: Color(0xFF3A3A3D),
+    noteStripe: Color(0xFF38383B),
     negative: Color(0xFFE5484D),
   );
   static const light = Palette(
     sidebar: Color(0xFFF4F4F5),
     page: Color(0xFFFAFAFA),
     card: Color(0xFFFFFFFF),
+    cardTop: Color(0xFFFFFFFF),
     raised: Color(0xFFEBEBEC),
+    raisedTop: Color(0xFFF2F2F3),
     hairline: Color(0x17171717),
     text: Color(0xFF171717),
     secondary: Color(0xFF525252),
@@ -100,6 +105,20 @@ class Palette extends ThemeExtension<Palette> {
         LinkKind.none => noteStripe,
       };
 
+  /// Card surface: hairline + a small top-down tone shift inside one neutral.
+  BoxDecoration cardDecoration({double radius = 12}) => BoxDecoration(
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [cardTop, card]),
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: hairline),
+      );
+
+  /// Active nav row: surface step with a lighter top edge.
+  BoxDecoration activeDecoration() => BoxDecoration(
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [raisedTop, raised]),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: hairline),
+      );
+
   @override
   Palette copyWith() => this;
 
@@ -109,6 +128,29 @@ class Palette extends ThemeExtension<Palette> {
 
 extension PaletteX on BuildContext {
   Palette get palette => Theme.of(this).extension<Palette>()!;
+}
+
+/// Small keycap, like ⌘ K in a search field.
+class Keycap extends StatelessWidget {
+  const Keycap(this.label, {super.key});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Container(
+      height: 20,
+      constraints: const BoxConstraints(minWidth: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: p.raised,
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: p.hairline),
+      ),
+      child: Text(label, style: TextStyle(fontFamily: mono, fontSize: 11, color: p.secondary)),
+    );
+  }
 }
 
 ThemeData buildTheme(Brightness b) {
@@ -134,11 +176,12 @@ ThemeData buildTheme(Brightness b) {
     secondaryContainer: p.raised,
     onSecondaryContainer: p.text,
   );
+  const font = 'Geist';
   final radius8 = BorderRadius.circular(8);
   return ThemeData(
     colorScheme: scheme,
     scaffoldBackgroundColor: p.page,
-    fontFamily: 'OpenSans',
+    fontFamily: font,
     extensions: [p],
     splashFactory: NoSplash.splashFactory,
     iconTheme: IconThemeData(size: 18, color: p.secondary),
@@ -149,61 +192,73 @@ ThemeData buildTheme(Brightness b) {
       actionsIconTheme: IconThemeData(size: 20, color: p.secondary),
       scrolledUnderElevation: 0,
       centerTitle: false,
-      titleTextStyle: TextStyle(fontFamily: 'OpenSans', fontSize: 18, fontWeight: FontWeight.w600, color: p.text),
+      shape: Border(bottom: BorderSide(color: p.hairline)),
+      titleTextStyle: TextStyle(fontFamily: font, fontSize: 16, fontWeight: FontWeight.w500, color: p.text),
     ),
     dividerTheme: DividerThemeData(color: p.hairline, space: 1, thickness: 1),
     listTileTheme: ListTileThemeData(
       iconColor: p.secondary,
       minLeadingWidth: 20,
-      titleTextStyle: TextStyle(fontFamily: 'OpenSans', fontSize: 15, color: p.text),
-      subtitleTextStyle: TextStyle(fontFamily: 'OpenSans', fontSize: 13, color: p.secondary),
+      titleTextStyle: TextStyle(fontFamily: font, fontSize: 14, fontWeight: FontWeight.w500, color: p.text),
+      subtitleTextStyle: TextStyle(fontFamily: font, fontSize: 13, color: p.secondary),
     ),
     iconButtonTheme: IconButtonThemeData(
-      style: IconButton.styleFrom(
-        foregroundColor: p.secondary,
+      style: IconButton.styleFrom(foregroundColor: p.secondary, shape: RoundedRectangleBorder(borderRadius: radius8)),
+    ),
+    // Primary on dark: off-white with dark text; accent stays for selection.
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: p.text,
+        foregroundColor: p.page,
+        minimumSize: const Size(0, 36),
+        textStyle: const TextStyle(fontFamily: font, fontSize: 14, fontWeight: FontWeight.w500),
         shape: RoundedRectangleBorder(borderRadius: radius8),
       ),
     ),
-    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: radius8))),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: p.text,
         side: BorderSide(color: p.hairline),
         shape: RoundedRectangleBorder(borderRadius: radius8),
-        minimumSize: const Size(0, 44),
+        minimumSize: const Size(0, 40),
       ),
     ),
-    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: p.text, shape: RoundedRectangleBorder(borderRadius: radius8))),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: p.secondary, minimumSize: const Size(0, 36), shape: RoundedRectangleBorder(borderRadius: radius8)),
+    ),
     dialogTheme: DialogThemeData(
       backgroundColor: p.card,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: p.hairline)),
-      titleTextStyle: TextStyle(fontFamily: 'OpenSans', fontSize: 18, fontWeight: FontWeight.w600, color: p.text),
+      titleTextStyle: TextStyle(fontFamily: font, fontSize: 16, fontWeight: FontWeight.w500, color: p.text),
     ),
     popupMenuTheme: PopupMenuThemeData(
       color: p.card,
       surfaceTintColor: Colors.transparent,
+      textStyle: TextStyle(fontFamily: font, fontSize: 14, color: p.text),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: p.hairline)),
     ),
     tooltipTheme: TooltipThemeData(
-      decoration: BoxDecoration(color: p.text, borderRadius: BorderRadius.circular(6)),
-      textStyle: TextStyle(fontFamily: 'OpenSans', fontSize: 12, color: p.page),
+      decoration: BoxDecoration(color: p.raised, borderRadius: BorderRadius.circular(6), border: Border.all(color: p.hairline)),
+      textStyle: TextStyle(fontFamily: font, fontSize: 12, color: p.text),
       waitDuration: const Duration(milliseconds: 500),
     ),
     drawerTheme: DrawerThemeData(backgroundColor: p.sidebar, shape: const RoundedRectangleBorder()),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: p.text,
-      contentTextStyle: TextStyle(fontFamily: 'OpenSans', fontSize: 14, color: p.page),
-      actionTextColor: dark ? const Color(0xFFBE123C) : const Color(0xFFFB7185),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      backgroundColor: p.raised,
+      contentTextStyle: TextStyle(fontFamily: font, fontSize: 14, color: p.text),
+      actionTextColor: p.text,
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: p.hairline)),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: p.raised,
       hintStyle: TextStyle(color: p.muted),
       labelStyle: TextStyle(color: p.secondary),
-      border: OutlineInputBorder(borderRadius: radius8, borderSide: BorderSide.none),
+      border: OutlineInputBorder(borderRadius: radius8, borderSide: BorderSide(color: p.hairline)),
+      enabledBorder: OutlineInputBorder(borderRadius: radius8, borderSide: BorderSide(color: p.hairline)),
       focusedBorder: OutlineInputBorder(borderRadius: radius8, borderSide: BorderSide(color: p.muted)),
     ),
     switchTheme: SwitchThemeData(
@@ -217,6 +272,7 @@ ThemeData buildTheme(Brightness b) {
         selectedBackgroundColor: p.raised,
         selectedForegroundColor: p.text,
         foregroundColor: p.secondary,
+        textStyle: const TextStyle(fontFamily: font, fontSize: 13),
         shape: RoundedRectangleBorder(borderRadius: radius8),
       ),
     ),

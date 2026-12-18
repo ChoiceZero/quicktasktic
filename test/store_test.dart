@@ -64,7 +64,7 @@ void main() {
   });
 
   test('saves and reloads from disk', () async {
-    final g = store.addGroup('Cumple', 'cake');
+    final g = store.addGroup('Cumple', 'pink');
     store.addTask(g, Task.create(title: 'Tarta', url: 'youtu.be/x', day: DateTime(2026, 12, 24)));
     store.complete(g, g.tasks.first);
     store.themeMode = .light;
@@ -74,7 +74,7 @@ void main() {
     final again = AppStore(store.file);
     await again.load();
     final g2 = again.groups.last;
-    expect((g2.name, g2.icon), ('Cumple', 'cake'));
+    expect((g2.name, g2.color), ('Cumple', 'pink'));
     expect(g2.done.single.url, 'https://youtu.be/x');
     expect(g2.done.single.day, DateTime(2026, 12, 24));
     expect(again.themeMode.name, 'light');
@@ -108,6 +108,19 @@ void main() {
     store.addTask(g, Task.create(title: 'none'));
     expect(store.agenda().map((e) => e.$2.title), ['late', 'today', 'later']);
     expect(store.dueTodayCount, 2);
+  });
+
+  test('search matches title, link and note; pending before done', () {
+    store.clearAll();
+    final g = store.addGroup('G', 'blue');
+    final a = Task.create(title: 'Tarta de queso'), b = Task.create(title: 'Vídeo', url: 'https://youtu.be/TARTA');
+    final c = Task.create(title: 'Otra', note: 'sin coincidencia');
+    for (final t in [a, b, c]) {
+      store.addTask(g, t);
+    }
+    store.complete(g, a);
+    expect(store.search('tarta').map((e) => e.$2), [b, a]);
+    expect(store.search('zzz'), isEmpty);
   });
 
   test('day labels', () {

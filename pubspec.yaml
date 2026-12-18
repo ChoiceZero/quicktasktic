@@ -24,12 +24,17 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/fonts/OFL.txt
+    - assets/fonts/Geist-OFL.txt
   fonts:
-    - family: OpenSans
+    - family: Geist
       fonts:
-        - asset: assets/fonts/OpenSans-400.ttf
-        - asset: assets/fonts/OpenSans-500.ttf
+        - asset: assets/fonts/Geist-400.ttf
+        - asset: assets/fonts/Geist-500.ttf
           weight: 500
-        - asset: assets/fonts/OpenSans-600.ttf
+        - asset: assets/fonts/Geist-600.ttf
           weight: 600
+    - family: GeistMono
+      fonts:
+        - asset: assets/fonts/GeistMono-400.ttf
+        - asset: assets/fonts/GeistMono-500.ttf
+          weight: 500

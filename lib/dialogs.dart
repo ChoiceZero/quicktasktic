@@ -17,17 +17,17 @@ Future<bool> confirm(BuildContext context, String title, String body, {String ac
     ) ??
     false;
 
-/// Creates or edits a group. Returns (name, icon key) or null when cancelled.
+/// Creates or edits a group. Returns (name, colour key) or null when cancelled.
 Future<(String, String)?> editGroup(BuildContext context, {Group? group}) {
   final name = TextEditingController(text: group?.name);
-  var icon = group?.icon ?? 'folder';
+  var color = group?.color ?? 'blue';
   return showDialog<(String, String)>(
     context: context,
     builder: (c) => StatefulBuilder(builder: (c, setState) {
       final p = c.palette;
       void submit() {
         if (name.text.trim().isEmpty) return;
-        Navigator.pop(c, (name.text.trim(), icon));
+        Navigator.pop(c, (name.text.trim(), color));
       }
 
       return AlertDialog(
@@ -42,21 +42,20 @@ Future<(String, String)?> editGroup(BuildContext context, {Group? group}) {
               onSubmitted: (_) => submit(),
             ),
             const SizedBox(height: 20),
-            Text('Icono', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: p.muted)),
+            Text('Color', style: TextStyle(fontSize: 12, color: p.muted)),
             const SizedBox(height: 8),
             Wrap(spacing: 4, runSpacing: 4, children: [
-              for (final MapEntry(:key, :value) in groupIcons.entries)
+              for (final MapEntry(:key, :value) in groupColors.entries)
                 IconButton(
                   tooltip: value.$2,
-                  isSelected: key == icon,
-                  onPressed: () => setState(() => icon = key),
+                  isSelected: key == color,
+                  onPressed: () => setState(() => color = key),
                   style: IconButton.styleFrom(
-                    fixedSize: const Size(40, 40),
-                    backgroundColor: key == icon ? p.raised : null,
-                    foregroundColor: key == icon ? brand : p.secondary,
-                    side: key == icon ? BorderSide(color: p.hairline) : null,
+                    fixedSize: const Size(36, 36),
+                    backgroundColor: key == color ? p.raised : null,
+                    side: BorderSide(color: key == color ? p.muted : Colors.transparent),
                   ),
-                  icon: Icon(value.$1, size: 18),
+                  icon: Container(width: 12, height: 12, decoration: BoxDecoration(color: value.$1, shape: BoxShape.circle)),
                 ),
             ]),
           ]),

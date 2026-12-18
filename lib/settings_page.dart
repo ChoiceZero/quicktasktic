@@ -157,7 +157,7 @@ class _Section extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 24, 4, 8),
-        child: Text(text, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: context.palette.secondary)),
+        child: Text(text, style: TextStyle(fontSize: 12, letterSpacing: 0.2, color: context.palette.muted)),
       );
 }
 

@@ -1,5 +1,6 @@
 import 'dart:ffi' show Abi;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -25,6 +26,9 @@ class _HomePageState extends State<HomePage> {
   final _scaffold = GlobalKey<ScaffoldState>();
   final _input = TextEditingController();
   final _inputFocus = FocusNode();
+  final _search = TextEditingController();
+  final _searchFocus = FocusNode();
+  bool _sidebarOpen = true;
 
   String get view {
     final v = store.lastView;
@@ -62,7 +66,7 @@ class _HomePageState extends State<HomePage> {
     if (r == null) return;
     g
       ..name = r.$1
-      ..icon = r.$2;
+      ..color = r.$2;
     store.changed();
   }
 
@@ -120,54 +124,99 @@ class _HomePageState extends State<HomePage> {
 
   // ---- layout ----
 
+  void _focusSearch() {
+    final wide = MediaQuery.sizeOf(context).width >= 760;
+    if (wide && !_sidebarOpen) setState(() => _sidebarOpen = true);
+    if (!wide) _scaffold.currentState?.openDrawer();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _searchFocus.requestFocus());
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: store,
+      listenable: Listenable.merge([store, _search]),
       builder: (context, _) {
         final p = context.palette;
         final wide = MediaQuery.sizeOf(context).width >= 760;
-        final group = store.groupById(view);
+        final query = _search.text.trim();
+        final group = query.isEmpty ? store.groupById(view) : null;
         final sidebar = _Sidebar(
           store: store,
-          view: view,
+          view: query.isEmpty ? view : '',
           version: widget.version,
           dense: wide,
-          onSelect: _select,
+          search: _search,
+          searchFocus: _searchFocus,
+          onCollapse: wide ? () => setState(() => _sidebarOpen = false) : null,
+          onSelect: (id) {
+            _search.clear();
+            _select(id);
+          },
           onAddGroup: _newGroup,
         );
-        final title = group?.name ?? 'Agenda';
+        final (crumbIcon, crumb, title, aside) = query.isNotEmpty
+            ? (Icons.search, 'Búsqueda', 'Resultados', '«$query»')
+            : group != null
+                ? (Icons.folder_outlined, 'Grupos', group.name, '${group.tasks.length}')
+                : (Icons.calendar_today_outlined, 'Agenda', 'Agenda', monthYear(DateTime.now()));
         final menu = group == null ? null : _groupMenu(group);
-        final content = store.groups.isEmpty
-            ? _EmptyState(onCreate: _newGroup)
-            : group == null
-                ? _agenda(wide)
-                : _groupView(group, wide);
+        final content = query.isNotEmpty
+            ? _results(query, wide)
+            : store.groups.isEmpty
+                ? _EmptyState(onCreate: _newGroup)
+                : group == null
+                    ? _agenda(wide)
+                    : _groupView(group, wide);
 
+        final Widget page;
         if (wide) {
-          return Scaffold(
+          page = Scaffold(
             key: _scaffold,
             body: Row(children: [
-              Container(
-                width: 264,
-                decoration: BoxDecoration(border: Border(right: BorderSide(color: p.hairline))),
-                child: sidebar,
-              ),
+              if (_sidebarOpen)
+                Container(
+                  width: 256,
+                  decoration: BoxDecoration(border: Border(right: BorderSide(color: p.hairline))),
+                  child: sidebar,
+                ),
               Expanded(
                 child: SafeArea(
                   child: Align(
                     alignment: Alignment.topLeft,
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1040),
-                      child: Column(children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(32, 28, 24, 0),
-                          child: SizedBox(
-                            height: 40,
+                      constraints: const BoxConstraints(maxWidth: 1080),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        SizedBox(
+                          height: 56,
+                          child: Padding(
+                            padding: EdgeInsets.only(left: _sidebarOpen ? 28 : 12, right: 20),
                             child: Row(children: [
-                              Expanded(child: Text(title, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600, height: 1.2))),
+                              if (!_sidebarOpen) ...[
+                                IconButton(
+                                  tooltip: 'Mostrar barra lateral',
+                                  onPressed: () => setState(() => _sidebarOpen = true),
+                                  icon: const Icon(Icons.view_sidebar_outlined),
+                                ),
+                                const SizedBox(width: 8),
+                              ],
+                              Icon(crumbIcon, size: 16, color: p.secondary),
+                              const SizedBox(width: 8),
+                              Text(crumb, style: TextStyle(fontSize: 13, color: p.secondary)),
+                              const Spacer(),
                               ?menu,
                             ]),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(32, 4, 32, 0),
+                          child: Text.rich(
+                            TextSpan(children: [
+                              TextSpan(text: title),
+                              TextSpan(text: '  $aside', style: TextStyle(color: p.muted, fontFeatures: tabular)),
+                            ]),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 32, height: 1.2, letterSpacing: -0.6),
                           ),
                         ),
                         Expanded(child: content),
@@ -178,12 +227,26 @@ class _HomePageState extends State<HomePage> {
               ),
             ]),
           );
+        } else {
+          page = Scaffold(
+            key: _scaffold,
+            appBar: AppBar(
+              title: Text.rich(TextSpan(children: [
+                TextSpan(text: title),
+                TextSpan(text: '  $aside', style: TextStyle(color: p.muted, fontWeight: FontWeight.w400, fontFeatures: tabular)),
+              ])),
+              actions: [?menu, const SizedBox(width: 4)],
+            ),
+            drawer: Drawer(width: 300, child: sidebar),
+            body: content,
+          );
         }
-        return Scaffold(
-          key: _scaffold,
-          appBar: AppBar(title: Text(title), actions: [?menu, const SizedBox(width: 4)]),
-          drawer: Drawer(child: sidebar),
-          body: content,
+        return CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.keyK, control: true): _focusSearch,
+            const SingleActivator(LogicalKeyboardKey.keyK, meta: true): _focusSearch,
+          },
+          child: Focus(autofocus: true, child: page),
         );
       },
     );
@@ -205,7 +268,7 @@ class _HomePageState extends State<HomePage> {
   Widget _groupView(Group g, bool wide) {
     return CustomScrollView(slivers: [
       SliverPadding(
-        padding: _pad(wide).copyWith(top: wide ? 20 : 8, bottom: 16),
+        padding: _pad(wide).copyWith(top: wide ? 24 : 12, bottom: 16),
         sliver: SliverToBoxAdapter(child: _addBar(g)),
       ),
       SliverPadding(
@@ -215,8 +278,8 @@ class _HomePageState extends State<HomePage> {
           onReorderItem: (a, b) => store.reorderTasks(g, a, b),
           proxyDecorator: (child, _, _) => Material(
             color: Colors.transparent,
-            elevation: 6,
-            shadowColor: Colors.black38,
+            elevation: 8,
+            shadowColor: Colors.black45,
             borderRadius: BorderRadius.circular(12),
             child: child,
           ),
@@ -254,18 +317,14 @@ class _HomePageState extends State<HomePage> {
   Widget _addBar(Group g) {
     final p = context.palette;
     return Container(
-      height: 48,
+      height: 44,
       padding: const EdgeInsets.symmetric(horizontal: 4),
-      decoration: BoxDecoration(
-        color: p.card,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: p.hairline),
-      ),
+      decoration: p.cardDecoration(radius: 10),
       child: Row(children: [
         IconButton(
           tooltip: 'Nueva tarea con detalles',
           onPressed: () => _addDetailed(g),
-          icon: const Icon(Icons.add, size: 20),
+          icon: const Icon(Icons.add),
         ),
         Expanded(
           child: TextField(
@@ -273,11 +332,12 @@ class _HomePageState extends State<HomePage> {
             focusNode: _inputFocus,
             textInputAction: TextInputAction.done,
             onSubmitted: (_) => _quickAdd(g),
-            style: const TextStyle(fontSize: 15),
+            style: const TextStyle(fontSize: 14),
             decoration: const InputDecoration(
               hintText: 'Añadir tarea o pegar un enlace',
               filled: false,
               border: InputBorder.none,
+              enabledBorder: InputBorder.none,
               focusedBorder: InputBorder.none,
               isDense: true,
             ),
@@ -286,7 +346,7 @@ class _HomePageState extends State<HomePage> {
         ListenableBuilder(
           listenable: _input,
           builder: (_, _) => _input.text.isEmpty
-              ? const SizedBox.shrink()
+              ? Padding(padding: const EdgeInsets.only(right: 8), child: Keycap('↵'))
               : IconButton(tooltip: 'Borrar', onPressed: _input.clear, icon: const Icon(Icons.close)),
         ),
       ]),
@@ -312,7 +372,7 @@ class _HomePageState extends State<HomePage> {
               child: MouseRegion(
                 cursor: SystemMouseCursors.grab,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                  padding: const EdgeInsets.all(8),
                   child: Icon(Icons.drag_indicator, color: p.muted),
                 ),
               ),
@@ -331,6 +391,11 @@ class _HomePageState extends State<HomePage> {
     return Padding(key: ValueKey(t.id), padding: const EdgeInsets.only(bottom: 8), child: card);
   }
 
+  Widget _sectionLabel(String text, {Color? color, bool first = false}) => Padding(
+        padding: EdgeInsets.only(top: first ? 0 : 20, bottom: 8, left: 4),
+        child: Text(text, style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13, color: color ?? context.palette.secondary)),
+      );
+
   Widget _agenda(bool wide) {
     final p = context.palette;
     final items = store.agenda();
@@ -346,15 +411,23 @@ class _HomePageState extends State<HomePage> {
     for (final (g, t) in items) {
       final h = header(t.day!);
       if (h != last) {
-        children.add(Padding(
-          padding: EdgeInsets.only(top: last == null ? 0 : 16, bottom: 8, left: 4),
-          child: Text(h, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: h == 'Atrasadas' ? p.negative : p.secondary)),
-        ));
+        children.add(_sectionLabel(h, color: h == 'Atrasadas' ? p.negative : null, first: last == null));
         last = h;
       }
       children.add(_taskItem(g, t, wide, showGroup: true));
     }
-    return ListView(padding: _pad(wide).copyWith(top: wide ? 20 : 8, bottom: 48), children: children);
+    return ListView(padding: _pad(wide).copyWith(top: wide ? 24 : 12, bottom: 48), children: children);
+  }
+
+  Widget _results(String query, bool wide) {
+    final items = store.search(query);
+    if (items.isEmpty) {
+      return const Center(child: _Quiet(icon: Icons.search_off, title: 'Sin resultados', body: 'Prueba con otra palabra o parte de un enlace'));
+    }
+    return ListView(
+      padding: _pad(wide).copyWith(top: wide ? 24 : 12, bottom: 48),
+      children: [for (final (g, t) in items) _taskItem(g, t, wide, showGroup: true)],
+    );
   }
 }
 
@@ -388,7 +461,7 @@ class _Quiet extends StatelessWidget {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Icon(icon, size: 24, color: p.muted),
         const SizedBox(height: 12),
-        Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
+        Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
         const SizedBox(height: 4),
         Text(body, style: TextStyle(fontSize: 13, color: p.secondary), textAlign: TextAlign.center),
       ]),
@@ -420,9 +493,9 @@ class _CompletedHeader extends StatelessWidget {
             child: Icon(Icons.expand_more, color: p.muted),
           ),
           const SizedBox(width: 8),
-          Text('Completadas', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: p.secondary)),
+          Text('Completadas', style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13, color: p.secondary)),
           const SizedBox(width: 8),
-          Text('$count', style: TextStyle(fontSize: 13, color: p.muted, fontFeatures: tabular)),
+          Text('$count', style: TextStyle(fontFamily: mono, fontSize: 12, color: p.muted)),
           const SizedBox(width: 12),
           const Expanded(child: Divider()),
         ]),
@@ -450,6 +523,9 @@ class _Sidebar extends StatelessWidget {
     required this.view,
     required this.version,
     required this.dense,
+    required this.search,
+    required this.searchFocus,
+    required this.onCollapse,
     required this.onSelect,
     required this.onAddGroup,
   });
@@ -459,8 +535,22 @@ class _Sidebar extends StatelessWidget {
 
   /// Desktop rows are 36 tall; touch (drawer) rows 44.
   final bool dense;
+  final TextEditingController search;
+  final FocusNode searchFocus;
+  final VoidCallback? onCollapse;
   final ValueChanged<String> onSelect;
   final VoidCallback onAddGroup;
+
+  Widget _label(BuildContext context, String text, {Widget? trailing}) => Padding(
+        padding: const EdgeInsets.fromLTRB(24, 20, 12, 8),
+        child: SizedBox(
+          height: 20,
+          child: Row(children: [
+            Expanded(child: Text(text, style: TextStyle(fontSize: 12, letterSpacing: 0.2, color: context.palette.muted))),
+            ?trailing,
+          ]),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -471,16 +561,56 @@ class _Sidebar extends StatelessWidget {
       child: SafeArea(
         right: false,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(20, 24, 20, 24),
-            child: Row(children: [
-              AppLogo(size: 28),
-              SizedBox(width: 12),
-              Flexible(child: Text('Quicktasktic', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
-            ]),
+          SizedBox(
+            height: 56,
+            child: Padding(
+              padding: const EdgeInsets.only(left: 20, right: 12),
+              child: Row(children: [
+                const AppLogo(size: 20),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text('Quicktasktic', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
+                ),
+                if (onCollapse != null)
+                  IconButton(tooltip: 'Ocultar barra lateral', onPressed: onCollapse, icon: const Icon(Icons.view_sidebar_outlined, size: 16)),
+              ]),
+            ),
           ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: SizedBox(
+              height: dense ? 36 : 44,
+              child: TextField(
+                controller: search,
+                focusNode: searchFocus,
+                style: const TextStyle(fontSize: 13),
+                // Fill the fixed-height box instead of shrinking to the text.
+                expands: true,
+                maxLines: null,
+                textAlignVertical: TextAlignVertical.center,
+                decoration: InputDecoration(
+                  hintText: 'Buscar',
+                  contentPadding: EdgeInsets.zero,
+                  prefixIcon: Icon(Icons.search, size: 16, color: p.muted),
+                  prefixIconConstraints: const BoxConstraints(minWidth: 36),
+                  suffixIconConstraints: const BoxConstraints(minWidth: 36),
+                  suffixIcon: search.text.isNotEmpty
+                      ? IconButton(tooltip: 'Limpiar búsqueda', onPressed: search.clear, icon: const Icon(Icons.close, size: 16))
+                      : dense
+                          ? const Padding(
+                              padding: EdgeInsets.only(right: 8),
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [Keycap('Ctrl'), SizedBox(width: 4), Keycap('K')]),
+                            )
+                          : null,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          const Divider(),
+          _label(context, 'Navegación'),
           _NavTile(
-            icon: Icons.calendar_today_outlined,
+            leading: const Icon(Icons.calendar_today_outlined, size: 16),
             label: 'Agenda',
             count: due > 0 ? due : null,
             countIsDue: true,
@@ -488,20 +618,20 @@ class _Sidebar extends StatelessWidget {
             selected: view == agendaView,
             onTap: () => onSelect(agendaView),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 24, 12, 4),
-            child: Row(children: [
-              Expanded(child: Text('Grupos', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: p.muted))),
-              SizedBox.square(
-                dimension: 28,
-                child: IconButton(
-                  tooltip: 'Nuevo grupo',
-                  onPressed: onAddGroup,
-                  padding: EdgeInsets.zero,
-                  icon: const Icon(Icons.add, size: 18),
-                ),
+          const SizedBox(height: 16),
+          const Divider(),
+          _label(
+            context,
+            'Grupos',
+            trailing: SizedBox.square(
+              dimension: 24,
+              child: IconButton(
+                tooltip: 'Nuevo grupo',
+                onPressed: onAddGroup,
+                padding: EdgeInsets.zero,
+                icon: const Icon(Icons.add, size: 16),
               ),
-            ]),
+            ),
           ),
           Expanded(
             child: ReorderableListView.builder(
@@ -515,7 +645,11 @@ class _Sidebar extends StatelessWidget {
                   key: ValueKey(g.id),
                   index: i,
                   child: _NavTile(
-                    icon: groupIcon(g.icon),
+                    leading: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(color: groupColor(g.color), shape: BoxShape.circle),
+                    ),
                     label: g.name,
                     count: g.tasks.isEmpty ? null : g.tasks.length,
                     dense: dense,
@@ -526,24 +660,25 @@ class _Sidebar extends StatelessWidget {
               },
             ),
           ),
+          const Divider(),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 12, 12),
+            padding: const EdgeInsets.fromLTRB(20, 8, 12, 8),
             child: Row(children: [
               Expanded(
                 child: Text(
                   'v$version · ${Abi.current().toString().replaceFirst('_', ' ')}',
-                  style: TextStyle(color: p.muted, fontSize: 12, fontFeatures: tabular),
+                  style: TextStyle(fontFamily: mono, color: p.muted, fontSize: 11),
                 ),
               ),
               IconButton(
                 tooltip: 'Acerca de',
                 onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AboutPage(version: version))),
-                icon: const Icon(Icons.info_outline),
+                icon: const Icon(Icons.info_outline, size: 16),
               ),
               IconButton(
                 tooltip: 'Configuración',
                 onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SettingsPage(store: store, version: version))),
-                icon: const Icon(Icons.settings_outlined),
+                icon: const Icon(Icons.settings_outlined, size: 16),
               ),
             ]),
           ),
@@ -555,7 +690,7 @@ class _Sidebar extends StatelessWidget {
 
 class _NavTile extends StatelessWidget {
   const _NavTile({
-    required this.icon,
+    required this.leading,
     required this.label,
     required this.selected,
     required this.dense,
@@ -563,7 +698,7 @@ class _NavTile extends StatelessWidget {
     this.count,
     this.countIsDue = false,
   });
-  final IconData icon;
+  final Widget leading;
   final String label;
   final bool selected;
   final bool dense;
@@ -579,38 +714,39 @@ class _NavTile extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 1),
       child: Material(
-        color: selected ? p.raised : Colors.transparent,
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(8),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          hoverColor: p.hairline,
-          child: SizedBox(
-            height: dense ? 36 : 44,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Row(children: [
-                Icon(icon, size: 18, color: selected ? brand : p.secondary),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: selected ? p.text : p.secondary),
+        child: Ink(
+          decoration: selected ? p.activeDecoration() : null,
+          child: InkWell(
+            onTap: onTap,
+            hoverColor: p.hairline,
+            child: SizedBox(
+              height: dense ? 36 : 44,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Row(children: [
+                  IconTheme.merge(
+                    data: IconThemeData(color: selected ? p.text : p.secondary),
+                    child: SizedBox(width: 16, child: Center(child: leading)),
                   ),
-                ),
-                if (count != null)
-                  Text(
-                    '$count',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: countIsDue ? FontWeight.w600 : FontWeight.w400,
-                      color: countIsDue ? brand : p.muted,
-                      fontFeatures: tabular,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 14, color: selected ? p.text : p.secondary),
                     ),
                   ),
-              ]),
+                  if (count != null)
+                    Text(
+                      '$count',
+                      style: TextStyle(fontFamily: mono, fontSize: 12, color: countIsDue ? brand : p.muted),
+                    ),
+                ]),
+              ),
             ),
           ),
         ),
@@ -629,6 +765,6 @@ class AppLogo extends StatelessWidget {
         width: size,
         height: size,
         decoration: BoxDecoration(color: brand, borderRadius: BorderRadius.circular(size * .25)),
-        child: Icon(Icons.check_rounded, color: Colors.white, size: size * .66),
+        child: Icon(Icons.check_rounded, color: Colors.white, size: size * .7),
       );
 }

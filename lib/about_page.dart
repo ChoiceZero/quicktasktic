@@ -67,13 +67,20 @@ class AboutPage extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 720),
           child: ListView(padding: const EdgeInsets.all(16), children: [
             const SizedBox(height: 16),
-            const Center(child: AppLogo(size: 64)),
-            const SizedBox(height: 16),
-            const Center(child: Text('Quicktasktic', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600))),
+            const Center(child: AppLogo(size: 56)),
+            const SizedBox(height: 20),
+            const Center(child: Text('Quicktasktic', style: TextStyle(fontSize: 28, letterSpacing: -0.4))),
             const SizedBox(height: 4),
-            Center(child: Text('Versión $version', style: TextStyle(color: p.muted, fontSize: 13, fontFeatures: tabular))),
+            // The punchline.
+            Center(child: Text('La enésima app de tareas', style: TextStyle(fontSize: 16, color: p.secondary))),
             const SizedBox(height: 12),
-            Center(child: Text('Tareas y enlaces por grupos, en este dispositivo', style: TextStyle(color: p.secondary), textAlign: TextAlign.center)),
+            Center(
+              child: Text(
+                'v$version · tareas y enlaces por grupos, solo en este dispositivo',
+                style: TextStyle(fontFamily: mono, fontSize: 11, color: p.muted),
+                textAlign: TextAlign.center,
+              ),
+            ),
             const SizedBox(height: 32),
             card([
               ListTile(

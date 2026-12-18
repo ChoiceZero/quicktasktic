@@ -92,14 +92,14 @@ class Task {
 }
 
 class Group {
-  Group({required this.id, required this.name, this.icon = 'folder', List<Task>? tasks, List<Task>? done})
+  Group({required this.id, required this.name, this.color = 'blue', List<Task>? tasks, List<Task>? done})
       : tasks = tasks ?? [],
         done = done ?? [];
 
   final String id;
   String name;
-  /// Key into `groupIcons` (theme.dart).
-  String icon;
+  /// Key into `groupColors` (theme.dart): the group's dot.
+  String color;
 
   /// Pending tasks, in the user's order.
   final List<Task> tasks;
@@ -110,7 +110,7 @@ class Group {
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
-        'icon': icon,
+        'color': color,
         'tasks': tasks.map((t) => t.toJson()).toList(),
         'done': done.map((t) => t.toJson()).toList(),
       };
@@ -118,13 +118,18 @@ class Group {
   factory Group.fromJson(Map<String, dynamic> j) => Group(
         id: j['id'] as String,
         name: j['name'] as String,
-        icon: (j['icon'] as String?) ?? 'folder',
+        color: (j['color'] as String?) ?? 'blue',
         tasks: [for (final t in (j['tasks'] as List? ?? [])) Task.fromJson(t as Map<String, dynamic>)],
         done: [for (final t in (j['done'] as List? ?? [])) Task.fromJson(t as Map<String, dynamic>)],
       );
 }
 
 DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+const _monthsFull = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+/// "diciembre 2026".
+String monthYear(DateTime d) => '${_monthsFull[d.month - 1]} ${d.year}';
 
 const _months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const _weekdays = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];

@@ -13,7 +13,7 @@ import 'theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   LicenseRegistry.addLicense(() async* {
-    yield LicenseEntryWithLineBreaks(['Open Sans'], await rootBundle.loadString('assets/fonts/OFL.txt'));
+    yield LicenseEntryWithLineBreaks(['Geist', 'Geist Mono'], await rootBundle.loadString('assets/fonts/Geist-OFL.txt'));
   });
   final dir = await getApplicationSupportDirectory();
   final store = AppStore(File('${dir.path}${Platform.pathSeparator}quicktasktic.json'));

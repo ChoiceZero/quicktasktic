@@ -82,7 +82,7 @@ class AppStore extends ChangeNotifier {
   Future<void> flush() => _pending;
 
   void _seed() {
-    final welcome = Group(id: newId(), name: 'Primeros pasos', icon: 'flag', tasks: [
+    final welcome = Group(id: newId(), name: 'Primeros pasos', color: 'blue', tasks: [
       Task.create(title: 'Pega un enlace en la barra de arriba para crear una tarea'),
       Task.create(title: 'Vídeo para ver luego', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'),
       Task.create(title: 'Repositorio del proyecto', url: 'https://github.com/ChoiceZero/quicktasktic'),
@@ -93,7 +93,7 @@ class AppStore extends ChangeNotifier {
     welcome.done.add(done);
     groups.addAll([
       welcome,
-      Group(id: newId(), name: 'Cumpleaños', icon: 'cake', tasks: [
+      Group(id: newId(), name: 'Cumpleaños', color: 'pink', tasks: [
         Task.create(title: 'Comprar la tarta', day: DateTime.now().add(const Duration(days: 1))),
         Task.create(title: 'Enviar invitaciones'),
       ]),
@@ -107,8 +107,8 @@ class AppStore extends ChangeNotifier {
     return null;
   }
 
-  Group addGroup(String name, String icon) {
-    final g = Group(id: newId(), name: name, icon: icon);
+  Group addGroup(String name, String color) {
+    final g = Group(id: newId(), name: name, color: color);
     groups.add(g);
     changed();
     return g;
@@ -168,6 +168,20 @@ class AppStore extends ChangeNotifier {
           for (final t in g.tasks)
             if (t.day != null) (g, t),
       ]..sort((a, b) => a.$2.day!.compareTo(b.$2.day!));
+
+  /// Tasks whose title, link or note contain [query] (any case), pending first.
+  List<(Group, Task)> search(String query) {
+    final q = query.trim().toLowerCase();
+    bool hit(Task t) => '${t.title}\n${t.url ?? ''}\n${t.note}'.toLowerCase().contains(q);
+    return [
+      for (final g in groups)
+        for (final t in g.tasks)
+          if (hit(t)) (g, t),
+      for (final g in groups)
+        for (final t in g.done)
+          if (hit(t)) (g, t),
+    ];
+  }
 
   int get dueTodayCount {
     final tomorrow = dateOnly(DateTime.now()).add(const Duration(days: 1));
