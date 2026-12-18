@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:quicktasktic/l10n.dart';
 import 'package:quicktasktic/models.dart';
 import 'package:quicktasktic/store.dart';
 
@@ -10,7 +11,7 @@ void main() {
 
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('qtt');
-    store = AppStore(File('${dir.path}/data.json'));
+    store = AppStore(File('${dir.path}/data.json'))..language = 'es';
     await store.load(); // first run seeds sample data
   });
   tearDown(() async {
@@ -24,6 +25,20 @@ void main() {
     expect(linkKindOf('https://m.youtube.com/x'), LinkKind.youtube);
     expect(linkKindOf('https://notyoutube.com/x'), LinkKind.web);
     expect(linkKindOf(null), LinkKind.none);
+    expect(linkKindOf('https://open.spotify.com/track/1'), LinkKind.music);
+    expect(linkKindOf('https://github.com/a/b'), LinkKind.github);
+    expect(linkKindOf('https://www.google.com/maps/place/x'), LinkKind.maps);
+    expect(linkKindOf('https://example.com/menu.PDF'), LinkKind.doc);
+    expect(linkKindOf('mailto:ana@example.com'), LinkKind.mail);
+    expect(linkKindOf('tel:+34600111222'), LinkKind.phone);
+  });
+
+  test('emails and phones become openable links', () {
+    expect(normalizeUrl('ana@example.com'), 'mailto:ana@example.com');
+    expect(normalizeUrl('+34 600 11 12 22'), 'tel:+34600111222');
+    final t = Task.fromInput('Escribir a ana@example.com');
+    expect((t.title, t.url, t.kind), ('Escribir a', 'mailto:ana@example.com', LinkKind.mail));
+    expect(prettyUrl('mailto:ana@example.com'), 'ana@example.com');
   });
 
   test('quick add splits url from title', () {
@@ -98,6 +113,18 @@ void main() {
     expect(store.groups.length, before);
   });
 
+  test('import merge adds groups with fresh ids; group export holds one group', () {
+    final g = store.groups.first;
+    final one = store.exportJson(only: g);
+    store.importJson(one, replace: false);
+    final copy = store.groups.last;
+    expect(copy.name, g.name);
+    expect(copy.id, isNot(g.id));
+    expect(copy.tasks.first.id, isNot(g.tasks.first.id));
+    expect(copy.tasks.length + copy.done.length, g.tasks.length + g.done.length);
+    expect(store.exportMarkdown(only: g), contains('- [x] '));
+  });
+
   test('agenda sorts by day and counts due today', () {
     store.clearAll();
     final g = store.addGroup('G', '');
@@ -129,5 +156,10 @@ void main() {
     expect(dayLabel(DateTime(2026, 12, 19), now: now), 'Mañana');
     expect(dayLabel(DateTime(2026, 12, 21), now: now), 'lunes 21 dic');
     expect(dayLabel(DateTime(2027, 1, 4), now: now), 'lunes 4 ene 2027');
+    lang = 'en';
+    addTearDown(() => lang = 'es');
+    expect(dayLabel(DateTime(2026, 12, 19), now: now), 'Tomorrow');
+    expect(dayLabel(DateTime(2026, 12, 21), now: now), 'Monday, Dec 21');
+    expect(monthYear(now), 'December 2026');
   });
 }

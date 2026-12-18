@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'l10n.dart';
 import 'models.dart';
 
 /// Special view id for the agenda (tasks by day), next to the group ids.
@@ -16,6 +17,9 @@ class AppStore extends ChangeNotifier {
   final List<Group> groups = [];
 
   ThemeMode themeMode = ThemeMode.dark;
+
+  /// 'system', or a code from `languages` (l10n.dart).
+  String language = 'system';
   bool openLinksOnTap = true;
   bool confirmDelete = false;
   bool showCompleted = false;
@@ -45,6 +49,7 @@ class AppStore extends ChangeNotifier {
       ..clear()
       ..addAll(parsed);
     themeMode = ThemeMode.values.asNameMap()[s['themeMode']] ?? ThemeMode.dark;
+    language = s['language'] as String? ?? 'system';
     openLinksOnTap = s['openLinksOnTap'] as bool? ?? true;
     confirmDelete = s['confirmDelete'] as bool? ?? false;
     showCompleted = s['showCompleted'] as bool? ?? false;
@@ -52,26 +57,27 @@ class AppStore extends ChangeNotifier {
   }
 
   Map<String, dynamic> toJson() => {
-        'app': 'quicktasktic',
-        'version': 1,
-        'settings': {
-          'themeMode': themeMode.name,
-          'openLinksOnTap': openLinksOnTap,
-          'confirmDelete': confirmDelete,
-          'showCompleted': showCompleted,
-          'lastView': ?lastView,
-        },
-        'groups': groups.map((g) => g.toJson()).toList(),
-      };
+    'app': 'quicktasktic',
+    'version': 1,
+    'settings': {
+      'themeMode': themeMode.name,
+      'language': language,
+      'openLinksOnTap': openLinksOnTap,
+      'confirmDelete': confirmDelete,
+      'showCompleted': showCompleted,
+      'lastView': ?lastView,
+    },
+    'groups': groups.map((g) => g.toJson()).toList(),
+  };
 
   /// Writes are chained so two saves never race; tmp + rename keeps the file whole.
   /// A failed write does not block later ones.
   Future<void> _save() => _pending = _pending.catchError((_) {}).then((_) async {
-        await file.parent.create(recursive: true);
-        final tmp = File('${file.path}.tmp');
-        await tmp.writeAsString(const JsonEncoder.withIndent(' ').convert(toJson()), flush: true);
-        await tmp.rename(file.path);
-      });
+    await file.parent.create(recursive: true);
+    final tmp = File('${file.path}.tmp');
+    await tmp.writeAsString(const JsonEncoder.withIndent(' ').convert(toJson()), flush: true);
+    await tmp.rename(file.path);
+  });
 
   /// Call after mutating any group, task or setting.
   void changed() {
@@ -81,22 +87,43 @@ class AppStore extends ChangeNotifier {
 
   Future<void> flush() => _pending;
 
+  /// Sample data on first run, in the device language.
   void _seed() {
-    final welcome = Group(id: newId(), name: 'Primeros pasos', color: 'blue', tasks: [
-      Task.create(title: 'Pega un enlace en la barra de arriba para crear una tarea'),
-      Task.create(title: 'Vídeo para ver luego', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'),
-      Task.create(title: 'Repositorio del proyecto', url: 'https://github.com/ChoiceZero/quicktasktic'),
-      Task.create(title: 'Arrastra las tarjetas para ordenarlas', day: DateTime.now()),
-    ]);
-    final done = Task.create(title: 'Marca una tarea como hecha: baja a Completadas');
+    lang = resolveLang(language);
+    final welcome = Group(
+      id: newId(),
+      name: tr('Primeros pasos', 'Getting started'),
+      color: 'blue',
+      tasks: [
+        Task.create(title: tr('Pega un enlace en la barra de arriba para crear una tarea', 'Paste a link in the bar above to create a task')),
+        Task.create(title: tr('Vídeo para ver luego', 'Video to watch later'), url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'),
+        Task.create(title: tr('Repositorio del proyecto', 'Project repository'), url: 'https://github.com/ChoiceZero/quicktasktic'),
+        Task.create(
+          title: tr('Las notas largas se pliegan', 'Long notes fold away'),
+          note: tr(
+            'Escribe todo lo que quieras en la nota de una tarea. Si ocupa más de dos líneas, la tarjeta solo muestra el principio y puedes desplegarla con «Ver más».\nLos enlaces de YouTube, música, código, mapas, documentos, email y teléfono tienen su propio color.',
+            'Write as much as you like in a task note. If it takes more than two lines, the card shows only the start and you can unfold it with "Show more".\nYouTube, music, code, maps, document, email and phone links each get their own colour.',
+          ),
+        ),
+        Task.create(title: tr('Arrastra las tarjetas para ordenarlas', 'Drag cards to reorder them'), day: DateTime.now()),
+      ],
+    );
+    final done = Task.create(title: tr('Marca una tarea como hecha: baja a Completadas', 'Mark a task as done: it moves to Completed'));
     done.doneAt = DateTime.now();
     welcome.done.add(done);
     groups.addAll([
       welcome,
-      Group(id: newId(), name: 'Cumpleaños', color: 'pink', tasks: [
-        Task.create(title: 'Comprar la tarta', day: DateTime.now().add(const Duration(days: 1))),
-        Task.create(title: 'Enviar invitaciones'),
-      ]),
+      Group(
+        id: newId(),
+        name: tr('Cumpleaños', 'Birthday'),
+        color: 'pink',
+        tasks: [
+          Task.create(title: tr('Comprar la tarta', 'Buy the cake'), day: DateTime.now().add(const Duration(days: 1))),
+          Task.create(title: tr('Enviar invitaciones', 'Send invitations')),
+          Task.create(title: tr('Playlist de la fiesta', 'Party playlist'), url: 'https://open.spotify.com/'),
+          Task.create(title: tr('Cómo llegar al local', 'Directions to the venue'), url: 'https://www.openstreetmap.org/'),
+        ],
+      ),
     ]);
   }
 
@@ -164,10 +191,10 @@ class AppStore extends ChangeNotifier {
 
   /// Pending tasks that have a day, soonest first.
   List<(Group, Task)> agenda() => [
-        for (final g in groups)
-          for (final t in g.tasks)
-            if (t.day != null) (g, t),
-      ]..sort((a, b) => a.$2.day!.compareTo(b.$2.day!));
+    for (final g in groups)
+      for (final t in g.tasks)
+        if (t.day != null) (g, t),
+  ]..sort((a, b) => a.$2.day!.compareTo(b.$2.day!));
 
   /// Tasks whose title, link or note contain [query] (any case), pending first.
   List<(Group, Task)> search(String query) {
@@ -188,13 +215,54 @@ class AppStore extends ChangeNotifier {
     return agenda().where((e) => e.$2.day!.isBefore(tomorrow)).length;
   }
 
-  String exportJson() => const JsonEncoder.withIndent(' ').convert(toJson());
+  /// Full backup, or just [only] (its file still imports like a backup).
+  String exportJson({Group? only}) {
+    final j = toJson();
+    if (only != null) j['groups'] = [only.toJson()];
+    return const JsonEncoder.withIndent(' ').convert(j);
+  }
 
-  /// Replaces everything with a backup. Throws if [json] is not a valid backup.
-  void importJson(String json) {
-    final j = jsonDecode(json) as Map<String, dynamic>;
-    if (j['app'] != 'quicktasktic') throw const FormatException('No es una copia de Quicktasktic');
-    _apply(j);
+  /// Readable checklist of every group (or just [only]), for notes apps.
+  String exportMarkdown({Group? only}) {
+    final b = StringBuffer();
+    for (final g in only == null ? groups : [only]) {
+      b.writeln('## ${g.name}\n');
+      for (final t in [...g.tasks, ...g.done]) {
+        final title = t.url == null ? t.title : '[${t.title}](${t.url})';
+        final day = t.day == null ? '' : ' · ${t.day!.toIso8601String().substring(0, 10)}';
+        b.writeln('- [${t.done ? 'x' : ' '}] $title$day');
+        for (final line in t.note.split('\n').where((l) => l.trim().isNotEmpty)) {
+          b.writeln('  > $line');
+        }
+      }
+      b.writeln();
+    }
+    return b.toString();
+  }
+
+  /// Imports a backup. [replace] swaps everything (settings too); otherwise its
+  /// groups are added with fresh ids, so importing twice never clashes.
+  /// Throws [FormatException] if [json] is not a Quicktasktic backup.
+  void importJson(String json, {bool replace = true}) {
+    final j = jsonDecode(json);
+    if (j is! Map<String, dynamic> || j['app'] != 'quicktasktic') {
+      throw FormatException(tr('No es una copia de Quicktasktic', 'Not a Quicktasktic backup'));
+    }
+    if (replace) {
+      _apply(j);
+    } else {
+      Map<String, dynamic> fresh(Object? t) => {...t as Map<String, dynamic>, 'id': newId()};
+      for (final g in (j['groups'] as List? ?? []).cast<Map<String, dynamic>>()) {
+        groups.add(
+          Group.fromJson({
+            ...g,
+            'id': newId(),
+            'tasks': (g['tasks'] as List? ?? []).map(fresh).toList(),
+            'done': (g['done'] as List? ?? []).map(fresh).toList(),
+          }),
+        );
+      }
+    }
     changed();
   }
 

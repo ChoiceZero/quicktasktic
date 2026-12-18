@@ -6,10 +6,13 @@ Tareas por grupos, como tarjetas. Android, Windows y Linux. 100% local: sin cuen
 
 - **Grupos → tareas.** Crea grupos (p. ej. «🎂 Cumpleaños») y añade tareas como tarjetas. Arrastra para ordenar.
 - **Completadas abajo.** Al completar una tarea baja a la sección plegable «Completadas»; desde ahí puedes desarchivarla.
-- **Enlaces diferenciados.** Pega un enlace en la barra: YouTube sale en rojo, otros enlaces en azul, notas en neutro.
+- **Tipos de tarjeta.** Pega un enlace, email o teléfono en la barra y la tarjeta toma su color e icono: YouTube (rojo), música (verde), código (violeta), mapas (naranja), documentos (ámbar), email (turquesa), teléfono (rosa), otros enlaces (azul) y notas (neutro).
+- **Notas largas plegables.** Las notas de más de dos líneas se pliegan; «Ver más» las despliega.
 - **Agenda.** Asigna un día a cualquier tarea y míralas todas ordenadas por día (con atrasadas).
 - **Búsqueda.** `Ctrl+K` busca en títulos, enlaces y notas de todos los grupos.
-- **Configuración.** Tema claro/oscuro/sistema, copia de seguridad JSON (exportar/importar), borrar datos.
+- **Exportar e importar.** Copia de seguridad `.json` o lista de texto `.md`, de todo o de un grupo. Al importar eliges «Añadir» o «Reemplazar».
+- **Idiomas.** Español e inglés; por defecto sigue el idioma del sistema.
+- **Configuración.** Tema claro/oscuro/sistema, idioma, exportar/importar, borrar datos.
 - **Acerca de.** Desarrollador, apoyo, privacidad, licencia y licencias de terceros.
 
 ## Capturas
@@ -18,7 +21,8 @@ Tareas por grupos, como tarjetas. Android, Windows y Linux. 100% local: sin cuen
 <img src="docs/screenshots/movil-completadas.png" width="200" alt="Móvil con completadas desplegadas">
 
 <img src="docs/screenshots/escritorio-claro.png" width="400" alt="Tema claro"> <img src="docs/screenshots/busqueda.png" width="400" alt="Búsqueda">
-<img src="docs/screenshots/agenda.png" width="400" alt="Agenda por días">
+<img src="docs/screenshots/agenda.png" width="400" alt="Agenda por días"> <img src="docs/screenshots/tipos-y-exportar.png" width="400" alt="Tipos de tarjeta y exportar grupo">
+<img src="docs/screenshots/english.png" width="400" alt="Interfaz en inglés">
 <img src="docs/screenshots/configuracion.png" width="400" alt="Configuración"> <img src="docs/screenshots/acerca-de.png" width="400" alt="Acerca de">
 
 ## Descargas

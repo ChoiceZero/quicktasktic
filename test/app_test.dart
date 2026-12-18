@@ -12,7 +12,7 @@ void main() {
   // Real async zone: file IO here would deadlock inside testWidgets' fake zone.
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('qtt');
-    store = AppStore(File('${dir.path}/data.json'));
+    store = AppStore(File('${dir.path}/data.json'))..language = 'es';
     await store.load();
   });
   // Not store.flush(): saves queued in the fake zone never resolve after the test.
@@ -47,5 +47,22 @@ void main() {
     await tester.tap(find.descendant(of: doneCard, matching: find.byTooltip('Desarchivar')).first);
     await tester.pump();
     expect(store.groups.first.tasks.last.title, 'Ver trailer');
+  });
+
+  testWidgets('long note unfolds; language switch relabels the UI', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
+    await tester.tap(find.text('Ver más'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ver menos'), findsOneWidget);
+
+    store.language = 'en';
+    store.changed();
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'Add a task or paste a link'), findsOneWidget);
+    expect(find.text('Show more'), findsOneWidget);
   });
 }
