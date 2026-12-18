@@ -1,0 +1,246 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'l10n.dart';
+import 'models.dart';
+import 'theme.dart';
+
+/// One task as a card. The bottom stripe names its kind (red YouTube, blue
+/// link, green music, quiet grey note…) so links stand out at a glance.
+/// Long notes fold to two lines; the chevron unfolds them.
+class TaskCard extends StatefulWidget {
+  const TaskCard({
+    super.key,
+    required this.task,
+    required this.onToggle,
+    required this.onTap,
+    required this.onEdit,
+    this.onDelete,
+    this.dragHandle,
+    this.groupLabel,
+  });
+
+  final Task task;
+  final VoidCallback onToggle;
+  final VoidCallback onTap;
+  final VoidCallback onEdit;
+  final VoidCallback? onDelete;
+  final Widget? dragHandle;
+  final String? groupLabel;
+
+  @override
+  State<TaskCard> createState() => _TaskCardState();
+}
+
+class _TaskCardState extends State<TaskCard> {
+  var _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final TaskCard(:task, :onToggle, :onTap, :onEdit, :onDelete, :dragHandle, :groupLabel) = widget;
+    final p = context.palette;
+    final light = Theme.of(context).brightness == Brightness.light;
+    final accent = p.accentFor(task.kind);
+    final done = task.done;
+    final day = task.day;
+    final overdue = !done && day != null && dateOnly(day).isBefore(dateOnly(DateTime.now()));
+
+    final meta = <Widget>[
+      if (day != null) _Meta(icon: Icons.event_outlined, label: dayLabel(day), color: overdue ? p.negative : p.muted),
+      if (groupLabel != null) _Meta(icon: Icons.folder_outlined, label: groupLabel, color: p.muted),
+    ];
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: light && !done ? const [BoxShadow(color: Color(0x0D000000), blurRadius: 2, offset: Offset(0, 1))] : null,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
+        child: Ink(
+          decoration: done
+              ? BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: p.hairline),
+                )
+              : p.cardDecoration(),
+          child: InkWell(
+            onTap: onTap,
+            hoverColor: p.hairline,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 8, 8, 8),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        tooltip: done ? tr('Marcar como pendiente', 'Mark as pending') : tr('Completar', 'Complete'),
+                        onPressed: onToggle,
+                        icon: Icon(Icons.check_rounded, color: done ? brand : p.muted, size: 20),
+                      ),
+                      _KindIcon(kind: task.kind, accent: accent, muted: done ? p.muted : null),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              task.title,
+                              style: TextStyle(
+                                fontSize: 14,
+                                height: 1.4,
+                                fontWeight: FontWeight.w500,
+                                color: done ? p.secondary : p.text,
+                                decoration: done ? TextDecoration.lineThrough : null,
+                                decorationColor: p.muted,
+                              ),
+                            ),
+                            if (task.url != null)
+                              Text(
+                                task.url!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontFamily: mono, fontSize: 12, height: 1.6, color: done ? p.muted : accent),
+                              ),
+                            if (task.note.isNotEmpty)
+                              _Note(
+                                text: task.note,
+                                open: _open,
+                                onToggle: () => setState(() => _open = !_open),
+                                style: TextStyle(fontSize: 13, height: 1.5, color: p.secondary),
+                              ),
+                            if (meta.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Wrap(spacing: 12, runSpacing: 4, children: meta),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      if (done)
+                        IconButton(tooltip: tr('Desarchivar', 'Unarchive'), onPressed: onToggle, icon: const Icon(Icons.unarchive_outlined))
+                      else
+                        IconButton(tooltip: tr('Editar', 'Edit'), onPressed: onEdit, icon: const Icon(Icons.edit_outlined)),
+                      if (onDelete != null) IconButton(tooltip: tr('Eliminar', 'Delete'), onPressed: onDelete, icon: const Icon(Icons.close)),
+                      ?dragHandle,
+                    ],
+                  ),
+                ),
+                if (!done) Container(height: 2, color: accent),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _KindIcon extends StatelessWidget {
+  const _KindIcon({required this.kind, required this.accent, this.muted});
+  final LinkKind kind;
+  final Color accent;
+
+  /// Set on completed cards: the icon drops its colour.
+  final Color? muted;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: kindLabel(kind),
+    child: SizedBox(
+      width: 32,
+      child: Center(
+        child: switch (kind) {
+          LinkKind.youtube => Container(
+            width: 28,
+            height: 20,
+            decoration: BoxDecoration(color: muted ?? accent, borderRadius: BorderRadius.circular(6)),
+            child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 16),
+          ),
+          LinkKind.none => Icon(Icons.notes, color: context.palette.muted, size: 20),
+          _ => Icon(kindIcon(kind), color: muted ?? accent, size: 20),
+        },
+      ),
+    ),
+  );
+}
+
+/// Note text folded to [_lines] lines, with a chevron only when it does not fit.
+class _Note extends StatelessWidget {
+  const _Note({required this.text, required this.open, required this.onToggle, required this.style});
+  final String text;
+  final bool open;
+  final VoidCallback onToggle;
+  final TextStyle style;
+
+  static const _lines = 2;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final tp = TextPainter(
+        text: TextSpan(text: text, style: style),
+        maxLines: _lines,
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout(maxWidth: box.maxWidth);
+      final long = tp.didExceedMaxLines;
+      tp.dispose();
+      final body = AnimatedSize(
+        duration: quick,
+        curve: ease,
+        alignment: Alignment.topCenter,
+        child: Text(text, maxLines: open || !long ? null : _lines, overflow: open || !long ? null : TextOverflow.ellipsis, style: style),
+      );
+      if (!long) return body;
+      final p = context.palette;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          body,
+          InkWell(
+            onTap: onToggle,
+            borderRadius: BorderRadius.circular(4),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(open ? tr('Ver menos', 'Show less') : tr('Ver más', 'Show more'), style: TextStyle(fontSize: 12, color: p.muted)),
+                  AnimatedRotation(
+                    turns: open ? .5 : 0,
+                    duration: quick,
+                    curve: ease,
+                    child: Icon(Icons.expand_more_rounded, size: 16, color: p.muted),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+class _Meta extends StatelessWidget {
+  const _Meta({required this.icon, required this.label, required this.color});
+  final IconData icon;
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, size: 14, color: color),
+      const SizedBox(width: 4),
+      Text(
+        label,
+        style: TextStyle(fontFamily: mono, fontSize: 11, height: 1.4, color: color),
+      ),
+    ],
+  );
+}

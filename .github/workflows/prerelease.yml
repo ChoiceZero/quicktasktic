@@ -1,0 +1,32 @@
+# Manual only: Actions > Pre-release > Run workflow. Tag: v<pubspec version>-pre.<run number>.
+name: Pre-release
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: prerelease
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.t.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: t
+        run: |
+          v=$(grep -m1 '^version:' pubspec.yaml | sed -E 's/version: *([^+ ]+).*/\1/')
+          echo "tag=v$v-pre.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: tag
+    uses: ./.github/workflows/build.yml
+    secrets: inherit
+    with:
+      tag: ${{ needs.tag.outputs.tag }}
+      prerelease: true

@@ -1,0 +1,40 @@
+name: quicktasktic
+description: "Tareas por grupos, 100% local."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  file_picker: ^13.6.3
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  package_info_plus: ^10.2.2
+  path_provider: ^2.1.7
+  url_launcher: ^6.3.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/fonts/Geist-OFL.txt
+  fonts:
+    - family: Geist
+      fonts:
+        - asset: assets/fonts/Geist-400.ttf
+        - asset: assets/fonts/Geist-500.ttf
+          weight: 500
+        - asset: assets/fonts/Geist-600.ttf
+          weight: 600
+    - family: GeistMono
+      fonts:
+        - asset: assets/fonts/GeistMono-400.ttf
+        - asset: assets/fonts/GeistMono-500.ttf
+          weight: 500
