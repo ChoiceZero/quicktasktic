@@ -127,7 +127,11 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _tap(Task t) async {
-    if (t.url == null || !store.openLinksOnTap) return _edit(t);
+    if (t.url == null || !store.openLinksOnTap) {
+      await Clipboard.setData(ClipboardData(text: t.url ?? t.title));
+      if (mounted) _snack(tr('Copiado', 'Copied'));
+      return;
+    }
     final ok = await launchUrl(Uri.parse(t.url!), mode: LaunchMode.externalApplication).catchError((_) => false);
     if (!ok && mounted) _snack(tr('No se pudo abrir el enlace', 'Could not open the link'));
   }

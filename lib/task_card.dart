@@ -33,10 +33,22 @@ class TaskCard extends StatefulWidget {
 
 class _TaskCardState extends State<TaskCard> {
   var _open = false;
+  var _leaving = false;
+
+  /// Fade and shrink the card before it moves to the other list.
+  Future<void> _toggle() async {
+    if (_leaving) return;
+    setState(() => _leaving = true);
+    await Future<void>.delayed(_leave);
+    widget.onToggle();
+    if (mounted) setState(() => _leaving = false);
+  }
+
+  static const _leave = Duration(milliseconds: 220);
 
   @override
   Widget build(BuildContext context) {
-    final TaskCard(:task, :onToggle, :onTap, :onEdit, :onDelete, :dragHandle, :groupLabel) = widget;
+    final TaskCard(:task, :onTap, :onEdit, :onDelete, :dragHandle, :groupLabel) = widget;
     final p = context.palette;
     final light = Theme.of(context).brightness == Brightness.light;
     final accent = p.accentFor(task.kind);
@@ -49,7 +61,7 @@ class _TaskCardState extends State<TaskCard> {
       if (groupLabel != null) _Meta(icon: Icons.folder_outlined, label: groupLabel, color: p.muted),
     ];
 
-    return DecoratedBox(
+    final card = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
         boxShadow: light && !done ? const [BoxShadow(color: Color(0x0D000000), blurRadius: 2, offset: Offset(0, 1))] : null,
@@ -76,7 +88,7 @@ class _TaskCardState extends State<TaskCard> {
                     children: [
                       IconButton(
                         tooltip: done ? tr('Marcar como pendiente', 'Mark as pending') : tr('Completar', 'Complete'),
-                        onPressed: onToggle,
+                        onPressed: _toggle,
                         icon: Icon(Icons.check_rounded, color: done ? brand : p.muted, size: 20),
                       ),
                       _KindIcon(kind: task.kind, accent: accent, muted: done ? p.muted : null),
@@ -120,7 +132,7 @@ class _TaskCardState extends State<TaskCard> {
                       ),
                       const SizedBox(width: 8),
                       if (done)
-                        IconButton(tooltip: tr('Desarchivar', 'Unarchive'), onPressed: onToggle, icon: const Icon(Icons.unarchive_outlined))
+                        IconButton(tooltip: tr('Desarchivar', 'Unarchive'), onPressed: _toggle, icon: const Icon(Icons.unarchive_outlined))
                       else
                         IconButton(tooltip: tr('Editar', 'Edit'), onPressed: onEdit, icon: const Icon(Icons.edit_outlined)),
                       if (onDelete != null) IconButton(tooltip: tr('Eliminar', 'Delete'), onPressed: onDelete, icon: const Icon(Icons.close)),
@@ -134,6 +146,12 @@ class _TaskCardState extends State<TaskCard> {
           ),
         ),
       ),
+    );
+    return AnimatedOpacity(
+      opacity: _leaving ? 0 : 1,
+      duration: _leave,
+      curve: ease,
+      child: AnimatedScale(scale: _leaving ? .96 : 1, duration: _leave, curve: ease, child: card),
     );
   }
 }

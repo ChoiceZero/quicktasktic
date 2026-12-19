@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:quicktasktic/main.dart';
@@ -36,6 +37,9 @@ void main() {
     final card = find.ancestor(of: find.text('Ver trailer'), matching: find.byType(Row)).first;
     await tester.tap(find.descendant(of: card, matching: find.byTooltip('Completar')));
     await tester.pump();
+    expect(find.text('Ver trailer'), findsOneWidget); // still fading out
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
     expect(find.text('Ver trailer'), findsNothing);
     expect(find.text('2'), findsWidgets); // completed counter
 
@@ -45,8 +49,29 @@ void main() {
     expect(find.text('Ver trailer'), findsOneWidget);
     final doneCard = find.ancestor(of: find.text('Ver trailer'), matching: find.byType(Row)).first;
     await tester.tap(find.descendant(of: doneCard, matching: find.byTooltip('Desarchivar')).first);
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(store.groups.first.tasks.last.title, 'Ver trailer');
+  });
+
+  testWidgets('tapping a task without a link copies its title', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String;
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
+    await tester.enterText(find.widgetWithText(TextField, 'Añadir tarea o pegar un enlace'), 'Comprar pan');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.tap(find.text('Comprar pan'));
+    await tester.pump();
+    expect(copied, 'Comprar pan');
+    expect(find.text('Copiado'), findsOneWidget);
   });
 
   testWidgets('long note unfolds; language switch relabels the UI', (tester) async {
