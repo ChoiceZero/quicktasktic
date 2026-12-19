@@ -93,7 +93,7 @@ class SettingsPage extends StatelessWidget {
                     SwitchListTile(
                       secondary: const Icon(Icons.open_in_new),
                       title: Text(tr('Abrir enlaces al pulsar la tarjeta', 'Open links when tapping the card')),
-                      subtitle: Text(tr('Si está desactivado, pulsar abre el editor', 'When off, tapping opens the editor')),
+                      subtitle: Text(tr('Si está desactivado, pulsar copia el enlace', 'When off, tapping copies the link')),
                       value: store.openLinksOnTap,
                       onChanged: (v) {
                         store.openLinksOnTap = v;
