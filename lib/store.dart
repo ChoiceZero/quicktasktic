@@ -212,7 +212,7 @@ class AppStore extends ChangeNotifier {
   /// Tasks whose title, link or note contain [query] (any case), pending first.
   List<(Group, Task)> search(String query) {
     final q = query.trim().toLowerCase();
-    bool hit(Task t) => '${t.title}\n${t.url ?? ''}\n${t.note}'.toLowerCase().contains(q);
+    bool hit(Task t) => '${t.title}\n${t.url ?? ''}\n${t.place ?? ''}\n${t.note}'.toLowerCase().contains(q);
     return [
       for (final g in groups)
         for (final t in g.tasks)
@@ -243,7 +243,9 @@ class AppStore extends ChangeNotifier {
       for (final t in [...g.tasks, ...g.done]) {
         final title = t.url == null ? t.title : '[${t.title}](${t.url})';
         final day = t.day == null ? '' : ' · ${t.day!.toIso8601String().substring(0, 10)}';
-        b.writeln('- [${t.done ? 'x' : ' '}] $title$day');
+        final place = t.place == null ? '' : ' · 📍 ${t.place}';
+        final progress = t.progress > 0 ? ' · ${t.progress}%' : '';
+        b.writeln('- [${t.done ? 'x' : ' '}] $title$day$place$progress');
         for (final line in t.note.split('\n').where((l) => l.trim().isNotEmpty)) {
           b.writeln('  > $line');
         }

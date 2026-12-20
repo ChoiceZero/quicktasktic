@@ -9,6 +9,8 @@ Tareas por grupos, como tarjetas. Android, Windows y Linux. 100% local: sin cuen
 - **Varias tareas a la vez.** Pega una lista o escribe con `Mayús+Intro`: cada línea es una tarea.
 - **Configuración inicial y tutorial.** La primera vez eliges idioma, tema y enlaces; el tutorial está siempre en Configuración.
 - **Tipos de tarjeta.** Pega un enlace, email o teléfono en la barra y la tarjeta toma su color e icono: YouTube (rojo), música (verde), código (violeta), mapas (naranja), documentos (ámbar), email (turquesa), teléfono (rosa), otros enlaces (azul) y notas (neutro).
+- **Notas avanzadas.** Botones de día y enlace en la barra de añadir, lugar resaltado (se abre en el mapa) y enlaces resaltados en las notas.
+- **Progreso.** Cada tarea tiene un porcentaje editable (0-100 %) con barra en la tarjeta.
 - **Notas largas plegables.** Las notas de más de dos líneas se pliegan; «Ver más» las despliega.
 - **Agenda.** Asigna un día a cualquier tarea y míralas todas ordenadas por día (con atrasadas).
 - **Búsqueda.** `Ctrl+K` busca en títulos, enlaces y notas de todos los grupos.

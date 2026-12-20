@@ -15,6 +15,7 @@ class TaskCard extends StatefulWidget {
     required this.onTap,
     required this.onEdit,
     this.onDelete,
+    this.onPlace,
     this.dragHandle,
     this.groupLabel,
   });
@@ -24,6 +25,9 @@ class TaskCard extends StatefulWidget {
   final VoidCallback onTap;
   final VoidCallback onEdit;
   final VoidCallback? onDelete;
+
+  /// Tapping the highlighted location.
+  final VoidCallback? onPlace;
   final Widget? dragHandle;
   final String? groupLabel;
 
@@ -48,7 +52,7 @@ class _TaskCardState extends State<TaskCard> {
 
   @override
   Widget build(BuildContext context) {
-    final TaskCard(:task, :onTap, :onEdit, :onDelete, :dragHandle, :groupLabel) = widget;
+    final TaskCard(:task, :onTap, :onEdit, :onDelete, :onPlace, :dragHandle, :groupLabel) = widget;
     final p = context.palette;
     final light = Theme.of(context).brightness == Brightness.light;
     final accent = p.accentFor(task.kind);
@@ -58,6 +62,7 @@ class _TaskCardState extends State<TaskCard> {
 
     final meta = <Widget>[
       if (day != null) _Meta(icon: Icons.event_outlined, label: dayLabel(day), color: overdue ? p.negative : p.muted),
+      if (task.place != null) _Meta(icon: Icons.place_outlined, label: task.place!, color: done ? p.muted : p.accentFor(LinkKind.maps), onTap: onPlace),
       if (groupLabel != null) _Meta(icon: Icons.folder_outlined, label: groupLabel, color: p.muted),
     ];
 
@@ -121,6 +126,28 @@ class _TaskCardState extends State<TaskCard> {
                                 open: _open,
                                 onToggle: () => setState(() => _open = !_open),
                                 style: TextStyle(fontSize: 13, height: 1.5, color: p.secondary),
+                                link: TextStyle(color: done ? p.muted : p.accentFor(LinkKind.web)),
+                              ),
+                            if (task.progress > 0)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(2),
+                                        child: LinearProgressIndicator(
+                                          value: task.progress / 100,
+                                          minHeight: 4,
+                                          color: done ? p.muted : accent,
+                                          backgroundColor: p.hairline,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text('${task.progress}%', style: TextStyle(fontFamily: mono, fontSize: 11, color: p.muted)),
+                                  ],
+                                ),
                               ),
                             if (meta.isNotEmpty)
                               Padding(
@@ -187,11 +214,12 @@ class _KindIcon extends StatelessWidget {
 
 /// Note text folded to [_lines] lines, with a chevron only when it does not fit.
 class _Note extends StatelessWidget {
-  const _Note({required this.text, required this.open, required this.onToggle, required this.style});
+  const _Note({required this.text, required this.open, required this.onToggle, required this.style, required this.link});
   final String text;
   final bool open;
   final VoidCallback onToggle;
   final TextStyle style;
+  final TextStyle link;
 
   static const _lines = 2;
 
@@ -210,7 +238,7 @@ class _Note extends StatelessWidget {
         duration: quick,
         curve: ease,
         alignment: Alignment.topCenter,
-        child: Text(text, maxLines: open || !long ? null : _lines, overflow: open || !long ? null : TextOverflow.ellipsis, style: style),
+        child: Text.rich(highlightLinks(text, style, link), maxLines: open || !long ? null : _lines, overflow: open || !long ? null : TextOverflow.ellipsis),
       );
       if (!long) return body;
       final p = context.palette;
@@ -244,21 +272,28 @@ class _Note extends StatelessWidget {
 }
 
 class _Meta extends StatelessWidget {
-  const _Meta({required this.icon, required this.label, required this.color});
+  const _Meta({required this.icon, required this.label, required this.color, this.onTap});
   final IconData icon;
   final String label;
   final Color color;
+  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Icon(icon, size: 14, color: color),
-      const SizedBox(width: 4),
-      Text(
-        label,
-        style: TextStyle(fontFamily: mono, fontSize: 11, height: 1.4, color: color),
-      ),
-    ],
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(4),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: color),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            label,
+            style: TextStyle(fontFamily: mono, fontSize: 11, height: 1.4, color: color),
+          ),
+        ),
+      ],
+    ),
   );
 }

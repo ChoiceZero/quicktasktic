@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:quicktasktic/main.dart';
+import 'package:quicktasktic/models.dart' show dateOnly;
 import 'package:quicktasktic/store.dart';
 
 void main() {
@@ -160,5 +161,58 @@ void main() {
     await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
     await tester.pumpAndSettle();
     expect(find.text('Te damos la bienvenida a Quicktasktic'), findsNothing);
+  });
+
+  testWidgets('bar link and date buttons attach to the new task; place shows on the card', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
+    await tester.tap(find.byTooltip('Añadir enlace'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Enlace, email o teléfono'), 'example.com/menu');
+    await tester.tap(find.text('Aceptar'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(InputChip, 'example.com/menu'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Asignar a un día'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ACEPTAR'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(InputChip, 'Hoy'), findsOneWidget);
+
+    await tester.enterText(find.widgetWithText(TextField, 'Añadir tarea o pegar un enlace'), 'Cena');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    final t = store.groups.first.tasks.first;
+    expect((t.title, t.url, t.day), ('Cena', 'https://example.com/menu', dateOnly(DateTime.now())));
+    expect(find.byType(InputChip), findsNothing); // attachments are one-shot
+
+    t.place = 'Calle Mayor 3';
+    store.changed();
+    await tester.pump();
+    expect(find.text('Calle Mayor 3'), findsOneWidget);
+  });
+
+  testWidgets('progress is edited in the editor and shown on the card', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
+    final task = store.groups.first.tasks.first;
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+
+    await tester.tap(find.byTooltip('Editar').first);
+    await tester.pumpAndSettle();
+    // Slider spans 0-100 in 5-point steps: dragging it to the middle gives 50.
+    await tester.tap(find.byType(Slider));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    expect(task.progress, 50);
+    expect(find.text('50%'), findsOneWidget);
+    expect(tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value, 0.5);
   });
 }

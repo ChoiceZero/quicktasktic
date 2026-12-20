@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:quicktasktic/l10n.dart';
 import 'package:quicktasktic/models.dart';
 import 'package:quicktasktic/store.dart';
+import 'package:quicktasktic/theme.dart';
+import 'package:flutter/painting.dart';
 
 void main() {
   late Directory dir;
@@ -77,6 +79,34 @@ void main() {
     old.importJson('{"app":"quicktasktic","settings":{},"groups":[]}');
     expect(old.setupDone, true);
     await old.flush();
+  });
+
+  test('place persists, is searchable and exported', () async {
+    final g = store.addGroup('Viaje', 'teal');
+    store.addTask(g, Task.create(title: 'Cena', place: 'Calle Mayor 3'));
+    expect(Task.fromJson(g.tasks.first.toJson()).place, 'Calle Mayor 3');
+    expect(store.search('mayor').single.$2.title, 'Cena');
+    expect(store.exportMarkdown(only: g), contains('Cena · 📍 Calle Mayor 3'));
+  });
+
+  test('progress persists, defaults to 0 and is clamped', () {
+    final t = Task.create(title: 'Pintar', progress: 40);
+    expect(Task.fromJson(t.toJson()).progress, 40);
+    expect(Task.create(title: 'x').toJson().containsKey('progress'), false);
+    final j = t.toJson()..['progress'] = 250;
+    expect(Task.fromJson(j).progress, 100);
+    final g = store.addGroup('G', 'teal');
+    store.addTask(g, t);
+    expect(store.exportMarkdown(only: g), contains('Pintar · 40%'));
+  });
+
+  test('highlightLinks colours only links, emails and phones in text', () {
+    const link = TextStyle(color: Color(0xFF0000FF));
+    final span = highlightLinks('ver https://a.com/x o a@b.co ya', const TextStyle(), link);
+    final parts = span.children!.cast<TextSpan>();
+    expect(parts.map((t) => t.text), ['ver ', 'https://a.com/x', ' o ', 'a@b.co', ' ya']);
+    expect(parts.map((t) => t.style == link), [false, true, false, true, false]);
+    expect(span.toPlainText(), 'ver https://a.com/x o a@b.co ya');
   });
 
   test('complete moves to done, restore brings back, undo index', () {
