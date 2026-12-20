@@ -6,6 +6,7 @@ import 'dialogs.dart';
 import 'l10n.dart';
 import 'store.dart';
 import 'theme.dart';
+import 'tutorial_page.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key, required this.store, required this.version});
@@ -41,65 +42,17 @@ class SettingsPage extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
               children: [
-                _Section(tr('Apariencia', 'Appearance')),
-                _Card(
+                SettingsSection(tr('Apariencia', 'Appearance')),
+                SettingsCard(
                   children: [
-                    ListTile(
-                      leading: const Icon(Icons.palette_outlined),
-                      title: Text(tr('Tema', 'Theme')),
-                      subtitle: Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: SegmentedButton<ThemeMode>(
-                          segments: [
-                            ButtonSegment(
-                              value: ThemeMode.system,
-                              label: Text(tr('Sistema', 'System')),
-                              icon: const Icon(Icons.brightness_auto_outlined, size: 18),
-                            ),
-                            ButtonSegment(value: ThemeMode.light, label: Text(tr('Claro', 'Light')), icon: const Icon(Icons.light_mode_outlined, size: 18)),
-                            ButtonSegment(value: ThemeMode.dark, label: Text(tr('Oscuro', 'Dark')), icon: const Icon(Icons.dark_mode_outlined, size: 18)),
-                          ],
-                          selected: {store.themeMode},
-                          onSelectionChanged: (s) {
-                            store.themeMode = s.first;
-                            store.changed();
-                          },
-                        ),
-                      ),
-                    ),
-                    ListTile(
-                      leading: const Icon(Icons.translate),
-                      title: Text(tr('Idioma', 'Language')),
-                      subtitle: Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: SegmentedButton<String>(
-                              segments: [
-                            ButtonSegment(value: 'system', label: Text(tr('Sistema', 'System'))),
-                            for (final MapEntry(:key, :value) in languages.entries) ButtonSegment(value: key, label: Text(value)),
-                          ],
-                          selected: {store.language},
-                          onSelectionChanged: (s) {
-                            store.language = s.first;
-                            store.changed();
-                          },
-                        ),
-                      ),
-                    ),
+                    themeTile(store),
+                    languageTile(store),
                   ],
                 ),
-                _Section(tr('Tareas', 'Tasks')),
-                _Card(
+                SettingsSection(tr('Tareas', 'Tasks')),
+                SettingsCard(
                   children: [
-                    SwitchListTile(
-                      secondary: const Icon(Icons.open_in_new),
-                      title: Text(tr('Abrir enlaces al pulsar la tarjeta', 'Open links when tapping the card')),
-                      subtitle: Text(tr('Si está desactivado, pulsar copia el enlace', 'When off, tapping copies the link')),
-                      value: store.openLinksOnTap,
-                      onChanged: (v) {
-                        store.openLinksOnTap = v;
-                        store.changed();
-                      },
-                    ),
+                    openLinksTile(store),
                     SwitchListTile(
                       secondary: const Icon(Icons.delete_outline),
                       title: Text(tr('Confirmar antes de eliminar', 'Confirm before deleting')),
@@ -112,8 +65,8 @@ class SettingsPage extends StatelessWidget {
                     ),
                   ],
                 ),
-                _Section(tr('Datos', 'Data')),
-                _Card(
+                SettingsSection(tr('Datos', 'Data')),
+                SettingsCard(
                   children: [
                     ListTile(
                       leading: const Icon(Icons.lock_outline),
@@ -142,9 +95,16 @@ class SettingsPage extends StatelessWidget {
                     ),
                   ],
                 ),
-                _Section(tr('Información', 'Information')),
-                _Card(
+                SettingsSection(tr('Información', 'Information')),
+                SettingsCard(
                   children: [
+                    ListTile(
+                      leading: const Icon(Icons.school_outlined),
+                      title: Text(tr('Tutorial', 'Tutorial')),
+                      subtitle: Text(tr('Cómo sacarle partido en un minuto', 'Get the most out of it in a minute'), style: TextStyle(color: p.muted)),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TutorialPage())),
+                    ),
                     ListTile(
                       leading: const Icon(Icons.info_outline),
                       title: Text(tr('Acerca de Quicktasktic', 'About Quicktasktic')),
@@ -166,8 +126,8 @@ class SettingsPage extends StatelessWidget {
   }
 }
 
-class _Section extends StatelessWidget {
-  const _Section(this.text);
+class SettingsSection extends StatelessWidget {
+  const SettingsSection(this.text, {super.key});
   final String text;
 
   @override
@@ -177,8 +137,8 @@ class _Section extends StatelessWidget {
   );
 }
 
-class _Card extends StatelessWidget {
-  const _Card({required this.children});
+class SettingsCard extends StatelessWidget {
+  const SettingsCard({super.key, required this.children});
   final List<Widget> children;
 
   @override
@@ -192,3 +152,55 @@ class _Card extends StatelessWidget {
     child: Column(children: children),
   );
 }
+
+// Shared with the first-run setup page.
+
+Widget themeTile(AppStore store) => ListTile(
+  leading: const Icon(Icons.palette_outlined),
+  title: Text(tr('Tema', 'Theme')),
+  subtitle: Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: SegmentedButton<ThemeMode>(
+      segments: [
+        ButtonSegment(value: ThemeMode.system, label: Text(tr('Sistema', 'System')), icon: const Icon(Icons.brightness_auto_outlined, size: 18)),
+        ButtonSegment(value: ThemeMode.light, label: Text(tr('Claro', 'Light')), icon: const Icon(Icons.light_mode_outlined, size: 18)),
+        ButtonSegment(value: ThemeMode.dark, label: Text(tr('Oscuro', 'Dark')), icon: const Icon(Icons.dark_mode_outlined, size: 18)),
+      ],
+      selected: {store.themeMode},
+      onSelectionChanged: (s) {
+        store.themeMode = s.first;
+        store.changed();
+      },
+    ),
+  ),
+);
+
+Widget languageTile(AppStore store) => ListTile(
+  leading: const Icon(Icons.translate),
+  title: Text(tr('Idioma', 'Language')),
+  subtitle: Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: SegmentedButton<String>(
+      segments: [
+        ButtonSegment(value: 'system', label: Text(tr('Sistema', 'System'))),
+        for (final MapEntry(:key, :value) in languages.entries) ButtonSegment(value: key, label: Text(value)),
+      ],
+      selected: {store.language},
+      onSelectionChanged: (s) {
+        store.language = s.first;
+        store.changed();
+      },
+    ),
+  ),
+);
+
+Widget openLinksTile(AppStore store) => SwitchListTile(
+  secondary: const Icon(Icons.open_in_new),
+  title: Text(tr('Abrir enlaces al pulsar la tarjeta', 'Open links when tapping the card')),
+  subtitle: Text(tr('Si está desactivado, pulsar copia el enlace', 'When off, tapping copies the link')),
+  value: store.openLinksOnTap,
+  onChanged: (v) {
+    store.openLinksOnTap = v;
+    store.changed();
+  },
+);

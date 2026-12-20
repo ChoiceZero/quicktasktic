@@ -15,6 +15,7 @@ void main() {
     dir = await Directory.systemTemp.createTemp('qtt');
     store = AppStore(File('${dir.path}/data.json'))..language = 'es';
     await store.load();
+    store.setupDone = true; // the setup page has its own test
   });
   // Not store.flush(): saves queued in the fake zone never resolve after the test.
   tearDown(() => dir.delete(recursive: true));
@@ -28,7 +29,7 @@ void main() {
     expect(find.text('Primeros pasos'), findsWidgets);
 
     await tester.enterText(find.widgetWithText(TextField, 'Añadir tarea o pegar un enlace'), 'Ver trailer https://youtu.be/abc');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
     expect(find.text('Ver trailer'), findsOneWidget);
     expect(find.text('https://youtu.be/abc'), findsOneWidget);
@@ -66,7 +67,7 @@ void main() {
 
     await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
     await tester.enterText(find.widgetWithText(TextField, 'Añadir tarea o pegar un enlace'), 'Comprar pan');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
     await tester.tap(find.text('Comprar pan'));
     await tester.pump();
@@ -89,5 +90,75 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TextField, 'Add a task or paste a link'), findsOneWidget);
     expect(find.text('Show more'), findsOneWidget);
+  });
+
+  testWidgets('multiline input: Shift+Enter keeps typing, Enter adds one task per line', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
+    final field = find.widgetWithText(TextField, 'Añadir tarea o pegar un enlace');
+    await tester.enterText(field, 'Uno\nDos\n\nTres https://youtu.be/abc');
+    await tester.pump();
+    final before = store.groups.first.tasks.length;
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pump();
+    expect(store.groups.first.tasks.length, before); // Shift+Enter adds nothing
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    final tasks = store.groups.first.tasks;
+    expect(tasks.length, before + 3);
+    expect(tasks.take(3).map((t) => t.title), ['Uno', 'Dos', 'Tres']);
+    expect(tasks[2].url, 'https://youtu.be/abc');
+    expect(find.text('3 tareas añadidas'), findsOneWidget);
+  });
+
+  testWidgets('first run shows the setup page once; tutorial steps through', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    store.setupDone = false;
+
+    await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
+    await tester.pumpAndSettle();
+    expect(find.text('Te damos la bienvenida a Quicktasktic'), findsOneWidget);
+    expect(store.setupDone, true);
+
+    await tester.tap(find.text('Ver el tutorial'));
+    await tester.pumpAndSettle();
+    expect(find.text('Añade tareas al instante'), findsOneWidget);
+    await tester.tap(find.text('Siguiente'));
+    await tester.pumpAndSettle();
+    expect(find.text('Varias a la vez'), findsOneWidget);
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.text('Siguiente'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('Listo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Primeros pasos'), findsWidgets);
+    expect(find.text('Tutorial'), findsNothing);
+  });
+
+  testWidgets('setup page "Get started" closes it and does not come back', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    store.setupDone = false;
+
+    await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Empezar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Te damos la bienvenida a Quicktasktic'), findsNothing);
+
+    await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
+    await tester.pumpAndSettle();
+    expect(find.text('Te damos la bienvenida a Quicktasktic'), findsNothing);
   });
 }
