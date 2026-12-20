@@ -52,6 +52,29 @@ String kindLabel(LinkKind k) => switch (k) {
   LinkKind.none => tr('Nota', 'Note'),
 };
 
+/// [text] as spans, with links, emails and phones in [link] style.
+TextSpan highlightLinks(String text, TextStyle style, TextStyle link) {
+  final spans = <TextSpan>[];
+  var at = 0;
+  for (final m in linkMatches(text)) {
+    if (m.start > at) spans.add(TextSpan(text: text.substring(at, m.start)));
+    spans.add(TextSpan(text: m.group(0), style: link));
+    at = m.end;
+  }
+  if (at < text.length) spans.add(TextSpan(text: text.substring(at)));
+  return TextSpan(style: style, children: spans);
+}
+
+/// A text field controller that colours links, emails and phones as you type.
+class HighlightingController extends TextEditingController {
+  HighlightingController({super.text, required this.linkColor});
+  final Color linkColor;
+
+  @override
+  TextSpan buildTextSpan({required BuildContext context, TextStyle? style, required bool withComposing}) =>
+      highlightLinks(text, style ?? const TextStyle(), TextStyle(color: linkColor, decoration: TextDecoration.underline, decorationColor: linkColor));
+}
+
 Color groupColor(String key) => (groupColors[key] ?? groupColors['blue']!).$1;
 
 /// Graphite neutral ramp + the card-kind colours. Surfaces stay grey so the

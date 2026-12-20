@@ -54,11 +54,14 @@ String prettyUrl(String url) {
   return '$host$path';
 }
 
-class Task {
-  Task({required this.id, required this.title, this.url, this.note = '', this.day, this.doneAt, required this.createdAt});
+/// Links, emails and phones inside free text, for highlighting.
+Iterable<RegExpMatch> linkMatches(String text) => _urlRe.allMatches(text);
 
-  factory Task.create({required String title, String? url, String note = '', DateTime? day}) =>
-      Task(id: newId(), title: title, url: normalizeUrl(url), note: note, day: day, createdAt: DateTime.now());
+class Task {
+  Task({required this.id, required this.title, this.url, this.note = '', this.place, this.progress = 0, this.day, this.doneAt, required this.createdAt});
+
+  factory Task.create({required String title, String? url, String note = '', String? place, int progress = 0, DateTime? day}) =>
+      Task(id: newId(), title: title, url: normalizeUrl(url), note: note, place: place, progress: progress, day: day, createdAt: DateTime.now());
 
   /// Quick-add parsing: a pasted URL becomes the task's link, the rest its title.
   factory Task.fromInput(String input) {
@@ -80,6 +83,12 @@ class Task {
   String title;
   String? url;
   String note;
+
+  /// Free-text location ("Calle Mayor 3"); shown highlighted on the card, opens in maps.
+  String? place;
+
+  /// Percent done, 0-100 (0 = not tracked). Independent of completing the task.
+  int progress;
   DateTime? day;
   DateTime? doneAt;
   final DateTime createdAt;
@@ -92,6 +101,8 @@ class Task {
     'title': title,
     if (url != null) 'url': url,
     if (note.isNotEmpty) 'note': note,
+    if (place != null) 'place': place,
+    if (progress > 0) 'progress': progress,
     if (day != null) 'day': day!.toIso8601String(),
     if (doneAt != null) 'doneAt': doneAt!.toIso8601String(),
     'createdAt': createdAt.toIso8601String(),
@@ -102,6 +113,8 @@ class Task {
     title: j['title'] as String,
     url: j['url'] as String?,
     note: (j['note'] as String?) ?? '',
+    place: j['place'] as String?,
+    progress: ((j['progress'] as num?) ?? 0).round().clamp(0, 100),
     day: j['day'] == null ? null : DateTime.parse(j['day'] as String),
     doneAt: j['doneAt'] == null ? null : DateTime.parse(j['doneAt'] as String),
     createdAt: DateTime.parse(j['createdAt'] as String),

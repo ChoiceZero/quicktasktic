@@ -33,6 +33,10 @@ class _HomePageState extends State<HomePage> {
   final _searchFocus = FocusNode();
   bool _sidebarOpen = true;
 
+  /// Set with the bar's date and link buttons; applied to the next tasks added, then cleared.
+  DateTime? _day;
+  String? _link;
+
   @override
   void initState() {
     super.initState();
@@ -107,6 +111,11 @@ class _HomePageState extends State<HomePage> {
   void _quickAdd(Group g) {
     final tasks = Task.fromLines(_input.text);
     if (tasks.isEmpty) return;
+    for (final t in tasks) {
+      t.day ??= _day;
+      t.url ??= normalizeUrl(_link);
+    }
+    setState(() => _day = _link = null);
     store.addTasks(g, tasks);
     if (tasks.length > 1) _snack(tr('${tasks.length} tareas añadidas', '${tasks.length} tasks added'));
     _input.clear();
@@ -118,9 +127,12 @@ class _HomePageState extends State<HomePage> {
     final lines = _input.text.trim().split(RegExp(r'\r?\n'));
     final t = lines.first.isEmpty ? Task.create(title: '') : Task.fromInput(lines.first);
     if (lines.length > 1) t.note = lines.skip(1).join('\n').trim();
+    t.day ??= _day;
+    t.url ??= normalizeUrl(_link);
     if (await editTask(context, t, isNew: true)) {
       store.addTask(g, t);
       _input.clear();
+      setState(() => _day = _link = null);
     }
   }
 
@@ -145,6 +157,25 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _edit(Task t) async {
     if (await editTask(context, t)) store.changed();
+  }
+
+  Future<void> _pickDay() async {
+    final now = DateTime.now();
+    final d = await showDatePicker(context: context, initialDate: _day ?? now, firstDate: DateTime(now.year - 5), lastDate: DateTime(now.year + 10));
+    if (d != null) setState(() => _day = d);
+  }
+
+  Future<void> _pickLink() async {
+    final v = await askLink(context, _link);
+    if (v != null) setState(() => _link = v.isEmpty ? null : v);
+  }
+
+  Future<void> _openPlace(Task t) async {
+    final ok = await launchUrl(
+      Uri.https('www.openstreetmap.org', '/search', {'query': t.place!}),
+      mode: LaunchMode.externalApplication,
+    ).catchError((_) => false);
+    if (!ok && mounted) _snack(tr('No se pudo abrir el mapa', 'Could not open the map'));
   }
 
   Future<void> _tap(Task t) async {
@@ -387,7 +418,11 @@ class _HomePageState extends State<HomePage> {
 
   Widget _addBar(Group g) {
     final p = context.palette;
-    return Container(
+    final chips = [
+      if (_day != null) (Icons.event_outlined, dayLabel(_day!), () => setState(() => _day = null)),
+      if (_link != null) (Icons.link, prettyUrl(normalizeUrl(_link)!), () => setState(() => _link = null)),
+    ];
+    final bar = Container(
       constraints: const BoxConstraints(minHeight: 44),
       padding: const EdgeInsets.symmetric(horizontal: 4),
       decoration: p.cardDecoration(radius: 10),
@@ -422,6 +457,16 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
           ),
+          IconButton(
+            tooltip: tr('Asignar a un día', 'Assign to a day'),
+            onPressed: _pickDay,
+            icon: Icon(Icons.event_outlined, color: _day == null ? null : brand),
+          ),
+          IconButton(
+            tooltip: tr('Añadir enlace', 'Add link'),
+            onPressed: _pickLink,
+            icon: Icon(Icons.link, color: _link == null ? null : brand),
+          ),
           ListenableBuilder(
             listenable: _input,
             builder: (_, _) => _input.text.isEmpty
@@ -437,6 +482,29 @@ class _HomePageState extends State<HomePage> {
         ],
       ),
     );
+    if (chips.isEmpty) return bar;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        bar,
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final (icon, label, clear) in chips)
+                InputChip(
+                  avatar: Icon(icon, size: 16, color: brand),
+                  label: Text(label),
+                  onDeleted: clear,
+                  visualDensity: VisualDensity.compact,
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _taskItem(Group g, Task t, bool wide, {int? index, bool showGroup = false}) {
@@ -447,6 +515,7 @@ class _HomePageState extends State<HomePage> {
       onToggle: () => _toggle(g, t),
       onTap: () => _tap(t),
       onEdit: () => _edit(t),
+      onPlace: t.place == null ? null : () => _openPlace(t),
       onDelete: wide
           ? () async {
               if (await _confirmDelete(t)) _delete(g, t);

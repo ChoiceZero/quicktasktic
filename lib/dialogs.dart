@@ -84,6 +84,31 @@ Future<(String, String)?> editGroup(BuildContext context, {Group? group}) {
   );
 }
 
+/// Asks for a link, email or phone. Returns the text (empty clears), or null when cancelled.
+Future<String?> askLink(BuildContext context, String? current) {
+  final c = TextEditingController(text: current);
+  return showDialog<String>(
+    context: context,
+    builder: (d) => AlertDialog(
+      title: Text(tr('Enlace', 'Link')),
+      content: SizedBox(
+        width: 360,
+        child: TextField(
+          controller: c,
+          autofocus: true,
+          keyboardType: TextInputType.url,
+          decoration: InputDecoration(labelText: tr('Enlace, email o teléfono', 'Link, email or phone'), prefixIcon: const Icon(Icons.link, size: 18)),
+          onSubmitted: (v) => Navigator.pop(d, v.trim()),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Cancelar', 'Cancel'))),
+        FilledButton(onPressed: () => Navigator.pop(d, c.text.trim()), child: Text(tr('Aceptar', 'OK'))),
+      ],
+    ),
+  );
+}
+
 /// Full task editor. Edits [task] in place; returns true when saved.
 Future<bool> editTask(BuildContext context, Task task, {bool isNew = false}) async {
   final saved = await showDialog<bool>(
@@ -105,8 +130,10 @@ class _TaskEditor extends StatefulWidget {
 class _TaskEditorState extends State<_TaskEditor> {
   late final title = TextEditingController(text: widget.task.title);
   late final url = TextEditingController(text: widget.task.url);
-  late final note = TextEditingController(text: widget.task.note);
+  late final place = TextEditingController(text: widget.task.place);
+  late final note = HighlightingController(text: widget.task.note, linkColor: context.palette.accentFor(LinkKind.web));
   late DateTime? day = widget.task.day;
+  late int progress = widget.task.progress;
 
   void _save() {
     final link = normalizeUrl(url.text);
@@ -117,6 +144,8 @@ class _TaskEditorState extends State<_TaskEditor> {
       ..title = t
       ..url = link
       ..note = note.text.trim()
+      ..place = place.text.trim().isEmpty ? null : place.text.trim()
+      ..progress = progress
       ..day = day;
     Navigator.pop(context, true);
   }
@@ -155,12 +184,38 @@ class _TaskEditorState extends State<_TaskEditor> {
               ),
               const SizedBox(height: 12),
               TextField(
+                controller: place,
+                decoration: InputDecoration(labelText: tr('Lugar (opcional)', 'Location (optional)'), prefixIcon: const Icon(Icons.place_outlined, size: 18)),
+              ),
+              const SizedBox(height: 12),
+              TextField(
                 controller: note,
                 minLines: 2,
                 maxLines: 10,
                 decoration: InputDecoration(labelText: tr('Nota (opcional)', 'Note (optional)'), alignLabelWithHint: true),
               ),
               const SizedBox(height: 12),
+              Row(
+                children: [
+                  Icon(Icons.timelapse, size: 18, color: context.palette.muted),
+                  const SizedBox(width: 8),
+                  Text(tr('Progreso', 'Progress')),
+                  Expanded(
+                    child: Slider(
+                      value: progress.toDouble(),
+                      max: 100,
+                      divisions: 20,
+                      label: '$progress%',
+                      onChanged: (v) => setState(() => progress = v.round()),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 40,
+                    child: Text('$progress%', textAlign: TextAlign.end, style: TextStyle(fontFamily: mono, fontSize: 12, color: context.palette.muted)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
               Row(
                 children: [
                   Expanded(
