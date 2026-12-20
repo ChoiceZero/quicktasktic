@@ -23,6 +23,10 @@ class AppStore extends ChangeNotifier {
   bool openLinksOnTap = true;
   bool confirmDelete = false;
   bool showCompleted = false;
+
+  /// False only on a fresh install until the first-run setup page is finished;
+  /// files from before the setup page existed count as done.
+  bool setupDone = true;
   String? lastView;
 
   Future<void> _pending = Future.value();
@@ -53,6 +57,7 @@ class AppStore extends ChangeNotifier {
     openLinksOnTap = s['openLinksOnTap'] as bool? ?? true;
     confirmDelete = s['confirmDelete'] as bool? ?? false;
     showCompleted = s['showCompleted'] as bool? ?? false;
+    setupDone = s['setupDone'] as bool? ?? true;
     lastView = s['lastView'] as String?;
   }
 
@@ -65,6 +70,7 @@ class AppStore extends ChangeNotifier {
       'openLinksOnTap': openLinksOnTap,
       'confirmDelete': confirmDelete,
       'showCompleted': showCompleted,
+      'setupDone': setupDone,
       'lastView': ?lastView,
     },
     'groups': groups.map((g) => g.toJson()).toList(),
@@ -90,6 +96,7 @@ class AppStore extends ChangeNotifier {
   /// Sample data on first run, in the device language.
   void _seed() {
     lang = resolveLang(language);
+    setupDone = false;
     final welcome = Group(
       id: newId(),
       name: tr('Primeros pasos', 'Getting started'),
@@ -154,6 +161,12 @@ class AppStore extends ChangeNotifier {
 
   void addTask(Group g, Task t) {
     g.tasks.insert(0, t);
+    changed();
+  }
+
+  /// Adds [ts] on top, keeping their order (first line ends up first).
+  void addTasks(Group g, List<Task> ts) {
+    g.tasks.insertAll(0, ts);
     changed();
   }
 

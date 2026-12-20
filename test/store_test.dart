@@ -50,6 +50,35 @@ void main() {
     expect((c.title, c.url), ('Comprar pan', null));
   });
 
+  test('multiline quick add: one task per non-empty line, in order', () {
+    final ts = Task.fromLines('Pan\r\n\n  Leche https://a.com/x \n');
+    expect(ts.map((t) => (t.title, t.url)), [('Pan', null), ('Leche', 'https://a.com/x')]);
+    expect(Task.fromLines(' \n \n'), isEmpty);
+
+    final g = store.groups.first;
+    final before = g.tasks.length;
+    store.addTasks(g, ts);
+    expect(g.tasks.length, before + 2);
+    expect(g.tasks.first.title, 'Pan');
+    expect(g.tasks[1].title, 'Leche');
+  });
+
+  test('setup is pending on first run, persisted, and implied for older files', () async {
+    expect(store.setupDone, false);
+    store.setupDone = true;
+    store.changed();
+    await store.flush();
+    final again = AppStore(store.file);
+    await again.load();
+    expect(again.setupDone, true);
+
+    // A file written before the setup page existed has no such key.
+    final old = AppStore(File('${dir.path}/old.json'))..setupDone = false;
+    old.importJson('{"app":"quicktasktic","settings":{},"groups":[]}');
+    expect(old.setupDone, true);
+    await old.flush();
+  });
+
   test('complete moves to done, restore brings back, undo index', () {
     final g = store.addGroup('Test', '');
     final t1 = Task.create(title: '1'), t2 = Task.create(title: '2');

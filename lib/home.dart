@@ -10,6 +10,7 @@ import 'dialogs.dart';
 import 'l10n.dart';
 import 'models.dart';
 import 'settings_page.dart';
+import 'setup_page.dart';
 import 'store.dart';
 import 'task_card.dart';
 import 'theme.dart';
@@ -31,6 +32,21 @@ class _HomePageState extends State<HomePage> {
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
   bool _sidebarOpen = true;
+
+  @override
+  void initState() {
+    super.initState();
+    // Fresh install: show the setup page once, over the seeded sample data.
+    if (!store.setupDone) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        // Marked done on show, so closing the app mid-setup never traps the user in it.
+        store.setupDone = true;
+        store.changed();
+        Navigator.push(context, MaterialPageRoute(builder: (_) => SetupPage(store: store)));
+      });
+    }
+  }
 
   String get view {
     final v = store.lastView;
@@ -89,14 +105,19 @@ class _HomePageState extends State<HomePage> {
   // ---- task actions ----
 
   void _quickAdd(Group g) {
-    if (_input.text.trim().isEmpty) return;
-    store.addTask(g, Task.fromInput(_input.text));
+    final tasks = Task.fromLines(_input.text);
+    if (tasks.isEmpty) return;
+    store.addTasks(g, tasks);
+    if (tasks.length > 1) _snack(tr('${tasks.length} tareas añadidas', '${tasks.length} tasks added'));
     _input.clear();
     _inputFocus.requestFocus();
   }
 
   Future<void> _addDetailed(Group g) async {
-    final t = _input.text.trim().isEmpty ? Task.create(title: '') : Task.fromInput(_input.text);
+    // The first line is the title; any further lines become the note.
+    final lines = _input.text.trim().split(RegExp(r'\r?\n'));
+    final t = lines.first.isEmpty ? Task.create(title: '') : Task.fromInput(lines.first);
+    if (lines.length > 1) t.note = lines.skip(1).join('\n').trim();
     if (await editTask(context, t, isNew: true)) {
       store.addTask(g, t);
       _input.clear();
@@ -367,26 +388,37 @@ class _HomePageState extends State<HomePage> {
   Widget _addBar(Group g) {
     final p = context.palette;
     return Container(
-      height: 44,
+      constraints: const BoxConstraints(minHeight: 44),
       padding: const EdgeInsets.symmetric(horizontal: 4),
       decoration: p.cardDecoration(radius: 10),
       child: Row(
         children: [
           IconButton(tooltip: tr('Nueva tarea con detalles', 'New task with details'), onPressed: () => _addDetailed(g), icon: const Icon(Icons.add)),
           Expanded(
-            child: TextField(
-              controller: _input,
-              focusNode: _inputFocus,
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => _quickAdd(g),
-              style: const TextStyle(fontSize: 14),
-              decoration: InputDecoration(
-                hintText: tr('Añadir tarea o pegar un enlace', 'Add a task or paste a link'),
-                filled: false,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                isDense: true,
+            // Enter adds; Shift+Enter (or the soft keyboard's Enter) starts a new line,
+            // and every line becomes its own task.
+            child: Focus(
+              onKeyEvent: (_, e) {
+                final enter = e.logicalKey == LogicalKeyboardKey.enter || e.logicalKey == LogicalKeyboardKey.numpadEnter;
+                if (!enter || HardwareKeyboard.instance.isShiftPressed) return KeyEventResult.ignored;
+                if (e is KeyDownEvent) _quickAdd(g);
+                return KeyEventResult.handled;
+              },
+              child: TextField(
+                controller: _input,
+                focusNode: _inputFocus,
+                keyboardType: TextInputType.multiline,
+                minLines: 1,
+                maxLines: 5,
+                style: const TextStyle(fontSize: 14),
+                decoration: InputDecoration(
+                  hintText: tr('Añadir tarea o pegar un enlace', 'Add a task or paste a link'),
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  isDense: true,
+                ),
               ),
             ),
           ),
@@ -394,7 +426,13 @@ class _HomePageState extends State<HomePage> {
             listenable: _input,
             builder: (_, _) => _input.text.isEmpty
                 ? Padding(padding: const EdgeInsets.only(right: 8), child: Keycap('↵'))
-                : IconButton(tooltip: tr('Borrar', 'Clear'), onPressed: _input.clear, icon: const Icon(Icons.close)),
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(tooltip: tr('Borrar', 'Clear'), onPressed: _input.clear, icon: const Icon(Icons.close)),
+                      IconButton(tooltip: tr('Añadir', 'Add'), onPressed: () => _quickAdd(g), icon: const Icon(Icons.arrow_upward)),
+                    ],
+                  ),
           ),
         ],
       ),

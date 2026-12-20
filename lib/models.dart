@@ -70,6 +70,12 @@ class Task {
     return Task.create(title: title.isEmpty ? prettyUrl(url) : title, url: url);
   }
 
+  /// Multiline quick-add: one task per non-empty line, each parsed like [Task.fromInput].
+  static List<Task> fromLines(String input) => [
+    for (final line in input.split(RegExp(r'\r?\n')))
+      if (line.trim().isNotEmpty) Task.fromInput(line),
+  ];
+
   final String id;
   String title;
   String? url;
