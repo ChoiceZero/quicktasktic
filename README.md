@@ -71,7 +71,7 @@ Get the latest build from [Releases](../../releases).
 | --- | --- |
 | Android | Signed `.apk` (arm64, armv7, x86_64 or universal) |
 | Windows | `.zip` |
-| Linux | `.tar.gz`, with `install.sh` |
+| Linux | `.AppImage` (`chmod +x` and run; needs GTK 3) or `.tar.gz`, with `install.sh` |
 
 ## Your data
 
