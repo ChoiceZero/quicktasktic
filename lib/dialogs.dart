@@ -135,6 +135,8 @@ class _TaskEditorState extends State<_TaskEditor> {
   late final note = HighlightingController(text: widget.task.note, linkColor: context.palette.accentFor(LinkKind.web));
   late DateTime? day = widget.task.day;
   late int progress = widget.task.progress;
+  late Priority? priority = widget.task.priority;
+  late bool optional = widget.task.optional;
   late bool snoozed = widget.task.snoozed;
   late DateTime? wakeAt = widget.task.wakeAt;
 
@@ -152,7 +154,9 @@ class _TaskEditorState extends State<_TaskEditor> {
       ..note = note.text.trim()
       ..place = place.text.trim().isEmpty ? null : place.text.trim()
       ..progress = progress
-      ..day = day;
+      ..day = day
+      ..priority = priority
+      ..optional = optional;
     if (snoozeEdited) {
       widget.task
         ..snoozed = snoozed
@@ -227,6 +231,32 @@ class _TaskEditorState extends State<_TaskEditor> {
                 decoration: InputDecoration(labelText: tr('Nota (opcional)', 'Note (optional)'), alignLabelWithHint: true),
               ),
               const SizedBox(height: 12),
+              Row(
+                children: [
+                  Icon(Icons.flag_outlined, size: 18, color: context.palette.muted),
+                  const SizedBox(width: 8),
+                  Text(tr('Prioridad', 'Priority')),
+                ],
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                // Tapping the chosen one again removes the priority.
+                child: SegmentedButton<Priority>(
+                  segments: [for (final v in Priority.values) ButtonSegment(value: v, label: Text(priorityLabel(v), softWrap: false))],
+                  selected: {?priority},
+                  emptySelectionAllowed: true,
+                  showSelectedIcon: false,
+                  onSelectionChanged: (s) => setState(() => priority = s.firstOrNull),
+                ),
+              ),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: Text(tr('Opcional', 'Optional')),
+                value: optional,
+                onChanged: (v) => setState(() => optional = v!),
+              ),
               Row(
                 children: [
                   Icon(Icons.timelapse, size: 18, color: context.palette.muted),

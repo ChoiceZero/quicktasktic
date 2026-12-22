@@ -312,7 +312,9 @@ class AppStore extends ChangeNotifier {
         final day = t.day == null ? '' : ' · ${t.day!.toIso8601String().substring(0, 10)}';
         final place = t.place == null ? '' : ' · 📍 ${t.place}';
         final progress = t.progress > 0 ? ' · ${t.progress}%' : '';
-        b.writeln('- [${t.done ? 'x' : ' '}] $title$day$place$progress');
+        final priority = t.priority == null ? '' : ' · ${tr('prioridad', 'priority')} ${priorityLabel(t.priority!).toLowerCase()}';
+        final optional = t.optional ? ' · ${tr('opcional', 'optional')}' : '';
+        b.writeln('- [${t.done ? 'x' : ' '}] $title$day$place$progress$priority$optional');
         for (final line in t.note.split('\n').where((l) => l.trim().isNotEmpty)) {
           b.writeln('  > $line');
         }

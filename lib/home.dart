@@ -44,6 +44,16 @@ class _HomePageState extends State<HomePage> {
   EdgeDraggingAutoScroller? _autoScroller;
   Offset _dragAt = Offset.zero;
 
+  /// The filter chips are showing; closing them clears the choices, so nothing stays hidden unseen.
+  bool _filtering = false;
+  final _filters = <TaskFilter>{};
+
+  bool _shown(Task t) => matchesFilters(t, _filters);
+
+  void _warnHidden(Iterable<Task> added) {
+    if (!added.every(_shown)) _snack(tr('Añadida, pero los filtros la ocultan', 'Added, but hidden by the filters'));
+  }
+
   /// Wakes snoozed tasks and empties expired trash while the app is open.
   late final Timer _clock;
   late final AppLifecycleListener _lifecycle;
@@ -145,6 +155,7 @@ class _HomePageState extends State<HomePage> {
     setState(() => _day = _link = null);
     store.addTasks(g, tasks);
     if (tasks.length > 1) _snack(tr('${tasks.length} tareas añadidas', '${tasks.length} tasks added'));
+    _warnHidden(tasks);
     _input.clear();
     _inputFocus.requestFocus();
   }
@@ -159,6 +170,7 @@ class _HomePageState extends State<HomePage> {
     if (await editTask(context, t, isNew: true)) {
       store.addTask(g, t);
       store.tick();
+      _warnHidden([t]);
       _input.clear();
       setState(() => _day = _link = null);
     }
@@ -293,16 +305,39 @@ class _HomePageState extends State<HomePage> {
         final (crumbIcon, crumb, title, aside) = query.isNotEmpty
             ? (Icons.search, tr('Búsqueda', 'Search'), tr('Resultados', 'Results'), tr('«$query»', '"$query"'))
             : group != null
-            ? (Icons.folder_outlined, tr('Grupos', 'Groups'), group.name, '${group.tasks.length}')
+            ? (
+                Icons.folder_outlined,
+                tr('Grupos', 'Groups'),
+                group.name,
+                _filters.isEmpty ? '${group.tasks.length}' : '${group.tasks.where(_shown).length}/${group.tasks.length}',
+              )
             : (Icons.calendar_today_outlined, tr('Agenda', 'Agenda'), tr('Agenda', 'Agenda'), monthYear(DateTime.now()));
         final menu = group == null ? null : _groupMenu(group);
-        final content = query.isNotEmpty
+        final filter = store.groups.isEmpty
+            ? null
+            : IconButton(
+                tooltip: tr('Filtrar', 'Filter'),
+                onPressed: () => setState(() {
+                  _filtering = !_filtering;
+                  _filters.clear();
+                }),
+                icon: Icon(Icons.filter_list, color: _filtering ? brand : null),
+              );
+        final body = query.isNotEmpty
             ? _results(query, wide)
             : store.groups.isEmpty
             ? _EmptyState(onCreate: _newGroup)
             : group == null
             ? _agenda(wide)
             : _groupView(group, wide);
+        // Always a Column, so opening the chips keeps the list's scroll position.
+        final content = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _filtering && filter != null ? _filterBar(wide) : const SizedBox.shrink(),
+            Expanded(child: body),
+          ],
+        );
 
         final Widget page;
         if (wide) {
@@ -345,6 +380,7 @@ class _HomePageState extends State<HomePage> {
                                     const SizedBox(width: 8),
                                     Text(crumb, style: TextStyle(fontSize: 13, color: p.secondary)),
                                     const Spacer(),
+                                    ?filter,
                                     ?menu,
                                   ],
                                 ),
@@ -392,7 +428,7 @@ class _HomePageState extends State<HomePage> {
                   ],
                 ),
               ),
-              actions: [?menu, const SizedBox(width: 4)],
+              actions: [?filter, ?menu, const SizedBox(width: 4)],
             ),
             drawer: Drawer(width: 300, child: sidebar),
             body: content,
@@ -436,11 +472,43 @@ class _HomePageState extends State<HomePage> {
 
   EdgeInsets _pad(bool wide) => EdgeInsets.symmetric(horizontal: wide ? 32 : 16);
 
+  Widget _filterBar(bool wide) => Padding(
+    padding: _pad(wide).copyWith(top: 12),
+    child: Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        for (final (f, label) in [
+          (TaskFilter.high, tr('Alta', 'High')),
+          (TaskFilter.mid, tr('Media', 'Mid')),
+          (TaskFilter.low, tr('Baja', 'Low')),
+          (TaskFilter.optional, tr('Opcionales', 'Optional')),
+          (TaskFilter.required, tr('No opcionales', 'Not optional')),
+          (TaskFilter.day, tr('Con día', 'With a day')),
+          (TaskFilter.link, tr('Con enlace', 'With a link')),
+          (TaskFilter.note, tr('Con nota', 'With a note')),
+        ])
+          FilterChip(
+            label: Text(label),
+            selected: _filters.contains(f),
+            onSelected: (on) => setState(() => on ? _filters.add(f) : _filters.remove(f)),
+            visualDensity: VisualDensity.compact,
+          ),
+      ],
+    ),
+  );
+
+  Widget _noMatch() => _Quiet(
+    icon: Icons.filter_list_off,
+    title: tr('Nada con estos filtros', 'Nothing matches these filters'),
+    body: tr('Quita alguno para ver más tareas', 'Remove one to see more tasks'),
+  );
+
   Widget _groupView(Group g, bool wide) {
     final dragFrom = _drag == null ? null : g.sectionOf(_drag!);
     // Every sliver is always present: adding one mid-drag would rebuild the card being dragged.
     List<Widget> section(Section s, String label, bool open, void Function(bool) setOpen) {
-      final items = g.list(s);
+      final items = g.list(s).where(_shown).toList();
       return [
         SliverPadding(
           padding: _pad(wide),
@@ -473,6 +541,7 @@ class _HomePageState extends State<HomePage> {
       ];
     }
 
+    final pending = g.tasks.where(_shown).toList();
     return Listener(
       // The list scrolls when a drag nears its top or bottom edge.
       onPointerMove: (e) {
@@ -489,7 +558,7 @@ class _HomePageState extends State<HomePage> {
           ),
           SliverPadding(
             padding: _pad(wide),
-            sliver: SliverList.builder(itemCount: g.tasks.length, itemBuilder: (_, i) => _taskItem(g, g.tasks[i], wide, draggable: true)),
+            sliver: SliverList.builder(itemCount: pending.length, itemBuilder: (_, i) => _taskItem(g, pending[i], wide, draggable: true)),
           ),
           SliverPadding(
             padding: _pad(wide),
@@ -505,6 +574,8 @@ class _HomePageState extends State<HomePage> {
                       title: tr('Nada pendiente', 'Nothing pending'),
                       body: tr('Escribe arriba para añadir una tarea', 'Type above to add a task'),
                     )
+                  : pending.isEmpty
+                  ? _noMatch()
                   : null,
             ),
           ),
@@ -766,7 +837,7 @@ class _HomePageState extends State<HomePage> {
     String header(DateTime d) => dateOnly(d).isBefore(today) ? overdue : dayLabel(d);
     final children = <Widget>[];
     String? last;
-    for (final (g, t) in items) {
+    for (final (g, t) in items.where((e) => _shown(e.$2))) {
       final h = header(t.day!);
       if (h != last) {
         children.add(_sectionLabel(h, color: h == overdue ? p.negative : null, first: last == null));
@@ -776,7 +847,7 @@ class _HomePageState extends State<HomePage> {
     }
     return ListView(
       padding: _pad(wide).copyWith(top: wide ? 24 : 12, bottom: 48),
-      children: children,
+      children: children.isEmpty ? [_noMatch()] : children,
     );
   }
 
@@ -791,9 +862,13 @@ class _HomePageState extends State<HomePage> {
         ),
       );
     }
+    final cards = [
+      for (final (g, t) in items)
+        if (_shown(t)) _taskItem(g, t, wide, showGroup: true),
+    ];
     return ListView(
       padding: _pad(wide).copyWith(top: wide ? 24 : 12, bottom: 48),
-      children: [for (final (g, t) in items) _taskItem(g, t, wide, showGroup: true)],
+      children: cards.isEmpty ? [_noMatch()] : cards,
     );
   }
 }

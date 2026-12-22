@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:quicktasktic/main.dart';
-import 'package:quicktasktic/models.dart' show Section, Task, dateOnly;
+import 'package:quicktasktic/models.dart' show Priority, Section, Task, dateOnly;
 import 'package:quicktasktic/store.dart';
 import 'package:quicktasktic/task_card.dart';
 
@@ -406,6 +406,48 @@ void main() {
     await tester.tap(find.text('Guardar'));
     await tester.pumpAndSettle();
     expect((g.sectionOf(t), t.wakeAt), (Section.pending, null));
+  });
+
+  testWidgets('priority and optional are set in the editor, shown on the card and filterable', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
+    final g = store.groups.first;
+    final t = g.tasks.first;
+    await tester.tap(find.byTooltip('Editar').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Alta'));
+    await tester.tap(find.text('Opcional'));
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    expect((t.priority, t.optional), (Priority.high, true));
+    expect(find.text('Alta'), findsOneWidget);
+    expect(find.text('opcional'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Filtrar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilterChip, 'Alta'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TaskCard), findsOneWidget);
+    expect(find.textContaining('1/${g.tasks.length}', findRichText: true), findsOneWidget);
+
+    // A new task the filters hide says so.
+    await tester.enterText(find.widgetWithText(TextField, 'Añadir tarea o pegar un enlace'), 'Sin prioridad');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('Añadida, pero los filtros la ocultan'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilterChip, 'Con enlace'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nada con estos filtros'), findsOneWidget);
+
+    // Closing the chips clears them.
+    await tester.tap(find.byTooltip('Filtrar'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FilterChip), findsNothing);
+    expect(find.text('Sin prioridad'), findsOneWidget);
   });
 
   testWidgets('progress is edited in the editor and shown on the card', (tester) async {

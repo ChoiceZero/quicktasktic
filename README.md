@@ -6,6 +6,8 @@ Tareas por grupos, como tarjetas. Android, Windows y Linux. 100% local: sin cuen
 
 - **Grupos → tareas.** Crea grupos (p. ej. «🎂 Cumpleaños») y añade tareas como tarjetas. Arrastra para ordenar.
 - **Completadas abajo.** Al completar una tarea baja a la sección plegable «Completadas»; desde ahí puedes desarchivarla.
+- **Prioridad y opcionales.** Marca una tarea como baja, media o alta (etiqueta en la esquina de la tarjeta) o como opcional.
+- **Filtros.** Por prioridad, opcionales o no, y con día, enlace o nota; en los grupos, la Agenda y la búsqueda.
 - **Papelera.** Eliminar una tarea la manda a la «Papelera» del grupo; ahí se restaura o se borra para siempre, y se vacía sola pasado el tiempo que elijas en Configuración.
 - **Posponer.** Desde el editor, manda una tarea a «Pospuestas» y elige cuándo vuelve a aparecer (o que no vuelva sola).
 - **Arrastrar entre secciones.** Suelta una tarjeta en pendientes, «Pospuestas», «Completadas» o «Papelera».

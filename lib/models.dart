@@ -60,6 +60,40 @@ Iterable<RegExpMatch> linkMatches(String text) => _urlRe.allMatches(text);
 /// Where a task sits inside its group.
 enum Section { pending, snoozed, done, trash }
 
+enum Priority { low, mid, high }
+
+String priorityLabel(Priority p) => switch (p) {
+  Priority.low => tr('Baja', 'Low'),
+  Priority.mid => tr('Media', 'Mid'),
+  Priority.high => tr('Alta', 'High'),
+};
+
+enum TaskFilter { high, mid, low, optional, required, day, link, note }
+
+/// Choices about one attribute add up (high or mid); different attributes all have to hold.
+bool matchesFilters(Task t, Set<TaskFilter> on) {
+  bool holds(TaskFilter f) => switch (f) {
+    TaskFilter.high => t.priority == Priority.high,
+    TaskFilter.mid => t.priority == Priority.mid,
+    TaskFilter.low => t.priority == Priority.low,
+    TaskFilter.optional => t.optional,
+    TaskFilter.required => !t.optional,
+    TaskFilter.day => t.day != null,
+    TaskFilter.link => t.url != null,
+    TaskFilter.note => t.note.isNotEmpty,
+  };
+  return const [
+    [TaskFilter.high, TaskFilter.mid, TaskFilter.low],
+    [TaskFilter.optional, TaskFilter.required],
+    [TaskFilter.day],
+    [TaskFilter.link],
+    [TaskFilter.note],
+  ].every((attribute) {
+    final chosen = attribute.where(on.contains);
+    return chosen.isEmpty || chosen.any(holds);
+  });
+}
+
 class Task {
   Task({
     required this.id,
@@ -73,11 +107,32 @@ class Task {
     this.snoozed = false,
     this.wakeAt,
     this.deletedAt,
+    this.priority,
+    this.optional = false,
     required this.createdAt,
   });
 
-  factory Task.create({required String title, String? url, String note = '', String? place, int progress = 0, DateTime? day}) =>
-      Task(id: newId(), title: title, url: normalizeUrl(url), note: note, place: place, progress: progress, day: day, createdAt: DateTime.now());
+  factory Task.create({
+    required String title,
+    String? url,
+    String note = '',
+    String? place,
+    int progress = 0,
+    DateTime? day,
+    Priority? priority,
+    bool optional = false,
+  }) => Task(
+    id: newId(),
+    title: title,
+    url: normalizeUrl(url),
+    note: note,
+    place: place,
+    progress: progress,
+    day: day,
+    priority: priority,
+    optional: optional,
+    createdAt: DateTime.now(),
+  );
 
   /// Quick-add parsing: a pasted URL becomes the task's link, the rest its title.
   factory Task.fromInput(String input) {
@@ -114,6 +169,10 @@ class Task {
 
   /// When it went to the trash; [doneAt] and the snooze are kept so restoring puts it back.
   DateTime? deletedAt;
+  Priority? priority;
+
+  /// Nice to have: marked on the card.
+  bool optional;
   final DateTime createdAt;
 
   bool get done => doneAt != null;
@@ -131,6 +190,8 @@ class Task {
     if (snoozed) 'snoozed': true,
     if (wakeAt != null) 'wakeAt': wakeAt!.toIso8601String(),
     if (deletedAt != null) 'deletedAt': deletedAt!.toIso8601String(),
+    if (priority != null) 'priority': priority!.name,
+    if (optional) 'optional': true,
     'createdAt': createdAt.toIso8601String(),
   };
 
@@ -146,6 +207,8 @@ class Task {
     snoozed: j['snoozed'] as bool? ?? false,
     wakeAt: j['wakeAt'] == null ? null : DateTime.parse(j['wakeAt'] as String),
     deletedAt: j['deletedAt'] == null ? null : DateTime.parse(j['deletedAt'] as String),
+    priority: Priority.values.asNameMap()[j['priority']],
+    optional: j['optional'] as bool? ?? false,
     createdAt: DateTime.parse(j['createdAt'] as String),
   );
 }

@@ -73,6 +73,11 @@ class _TaskCardState extends State<TaskCard> {
       if (day != null) _Meta(icon: Icons.event_outlined, label: dayLabel(day), color: overdue ? p.negative : p.muted),
       if (task.place != null) _Meta(icon: Icons.place_outlined, label: task.place!, color: done ? p.muted : p.accentFor(LinkKind.maps), onTap: onPlace),
       if (groupLabel != null) _Meta(icon: Icons.folder_outlined, label: groupLabel, color: p.muted),
+      if (task.optional)
+        Text(
+          tr('opcional', 'optional'),
+          style: TextStyle(fontFamily: mono, fontSize: 11, height: 1.4, fontStyle: FontStyle.italic, color: p.muted),
+        ),
     ];
 
     final card = DecoratedBox(
@@ -94,103 +99,107 @@ class _TaskCardState extends State<TaskCard> {
           child: InkWell(
             onTap: onTap,
             hoverColor: p.hairline,
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 8, 8, 8),
-                  child: Row(
-                    children: [
-                      if (trashed)
-                        const SizedBox(width: 8)
-                      else
-                        IconButton(
-                          tooltip: done ? tr('Marcar como pendiente', 'Mark as pending') : tr('Completar', 'Complete'),
-                          onPressed: _toggle,
-                          icon: Icon(Icons.check_rounded, color: done ? brand : p.muted, size: 20),
-                        ),
-                      _KindIcon(kind: task.kind, accent: accent, muted: done ? p.muted : null),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              task.title,
-                              style: TextStyle(
-                                fontSize: 14,
-                                height: 1.4,
-                                fontWeight: FontWeight.w500,
-                                color: done ? p.secondary : p.text,
-                                decoration: done ? TextDecoration.lineThrough : null,
-                                decorationColor: p.muted,
-                              ),
-                            ),
-                            if (task.url != null)
+            child: _Tagged(
+              priority: task.priority,
+              muted: done,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 8, 8, 8),
+                    child: Row(
+                      children: [
+                        if (trashed)
+                          const SizedBox(width: 8)
+                        else
+                          IconButton(
+                            tooltip: done ? tr('Marcar como pendiente', 'Mark as pending') : tr('Completar', 'Complete'),
+                            onPressed: _toggle,
+                            icon: Icon(Icons.check_rounded, color: done ? brand : p.muted, size: 20),
+                          ),
+                        _KindIcon(kind: task.kind, accent: accent, muted: done ? p.muted : null),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
                               Text(
-                                task.url!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontFamily: mono, fontSize: 12, height: 1.6, color: done ? p.muted : accent),
-                              ),
-                            if (task.note.isNotEmpty)
-                              _Note(
-                                text: task.note,
-                                open: _open,
-                                onToggle: () => setState(() => _open = !_open),
-                                style: TextStyle(fontSize: 13, height: 1.5, color: p.secondary),
-                                link: TextStyle(color: done ? p.muted : p.accentFor(LinkKind.web)),
-                              ),
-                            if (task.progress > 0)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 6),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: ClipRRect(
-                                        borderRadius: BorderRadius.circular(2),
-                                        child: LinearProgressIndicator(
-                                          value: task.progress / 100,
-                                          minHeight: 4,
-                                          color: done ? p.muted : accent,
-                                          backgroundColor: p.hairline,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      '${task.progress}%',
-                                      style: TextStyle(fontFamily: mono, fontSize: 11, color: p.muted),
-                                    ),
-                                  ],
+                                task.title,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  height: 1.4,
+                                  fontWeight: FontWeight.w500,
+                                  color: done ? p.secondary : p.text,
+                                  decoration: done ? TextDecoration.lineThrough : null,
+                                  decorationColor: p.muted,
                                 ),
                               ),
-                            if (meta.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 4),
-                                child: Wrap(spacing: 12, runSpacing: 4, children: meta),
-                              ),
-                          ],
+                              if (task.url != null)
+                                Text(
+                                  task.url!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontFamily: mono, fontSize: 12, height: 1.6, color: done ? p.muted : accent),
+                                ),
+                              if (task.note.isNotEmpty)
+                                _Note(
+                                  text: task.note,
+                                  open: _open,
+                                  onToggle: () => setState(() => _open = !_open),
+                                  style: TextStyle(fontSize: 13, height: 1.5, color: p.secondary),
+                                  link: TextStyle(color: done ? p.muted : p.accentFor(LinkKind.web)),
+                                ),
+                              if (task.progress > 0)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 6),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: ClipRRect(
+                                          borderRadius: BorderRadius.circular(2),
+                                          child: LinearProgressIndicator(
+                                            value: task.progress / 100,
+                                            minHeight: 4,
+                                            color: done ? p.muted : accent,
+                                            backgroundColor: p.hairline,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        '${task.progress}%',
+                                        style: TextStyle(fontFamily: mono, fontSize: 11, color: p.muted),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              if (meta.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Wrap(spacing: 12, runSpacing: 4, children: meta),
+                                ),
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      if (trashed)
-                        IconButton(tooltip: tr('Restaurar', 'Restore'), onPressed: _toggle, icon: const Icon(Icons.restore_from_trash_outlined))
-                      else if (done)
-                        IconButton(tooltip: tr('Desarchivar', 'Unarchive'), onPressed: _toggle, icon: const Icon(Icons.unarchive_outlined))
-                      else
-                        IconButton(tooltip: tr('Editar', 'Edit'), onPressed: onEdit, icon: const Icon(Icons.edit_outlined)),
-                      if (onDelete != null)
-                        IconButton(
-                          tooltip: trashed ? tr('Eliminar para siempre', 'Delete for good') : tr('Eliminar', 'Delete'),
-                          onPressed: onDelete,
-                          icon: Icon(trashed ? Icons.delete_forever_outlined : Icons.close),
-                        ),
-                      ?dragHandle,
-                    ],
+                        const SizedBox(width: 8),
+                        if (trashed)
+                          IconButton(tooltip: tr('Restaurar', 'Restore'), onPressed: _toggle, icon: const Icon(Icons.restore_from_trash_outlined))
+                        else if (done)
+                          IconButton(tooltip: tr('Desarchivar', 'Unarchive'), onPressed: _toggle, icon: const Icon(Icons.unarchive_outlined))
+                        else
+                          IconButton(tooltip: tr('Editar', 'Edit'), onPressed: onEdit, icon: const Icon(Icons.edit_outlined)),
+                        if (onDelete != null)
+                          IconButton(
+                            tooltip: trashed ? tr('Eliminar para siempre', 'Delete for good') : tr('Eliminar', 'Delete'),
+                            onPressed: onDelete,
+                            icon: Icon(trashed ? Icons.delete_forever_outlined : Icons.close),
+                          ),
+                        ?dragHandle,
+                      ],
+                    ),
                   ),
-                ),
-                if (!done) Container(height: 2, color: accent),
-              ],
+                  if (!done) Container(height: 2, color: accent),
+                ],
+              ),
             ),
           ),
         ),
@@ -201,6 +210,48 @@ class _TaskCardState extends State<TaskCard> {
       duration: _leave,
       curve: ease,
       child: AnimatedScale(scale: _leaving ? .96 : 1, duration: _leave, curve: ease, child: card),
+    );
+  }
+}
+
+/// Pins the priority tag to the card's top-right corner.
+class _Tagged extends StatelessWidget {
+  const _Tagged({required this.priority, required this.muted, required this.child});
+  final Priority? priority;
+  final bool muted;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final level = priority;
+    if (level == null) return child;
+    final p = context.palette;
+    final color = muted
+        ? p.muted
+        : switch (level) {
+            Priority.low => p.link,
+            Priority.mid => p.accentFor(LinkKind.doc),
+            Priority.high => p.negative,
+          };
+    return Stack(
+      children: [
+        child,
+        Positioned(
+          top: 0,
+          right: 0,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: .18),
+              borderRadius: const BorderRadius.only(bottomLeft: Radius.circular(8)),
+            ),
+            child: Text(
+              priorityLabel(level),
+              style: TextStyle(fontFamily: mono, fontSize: 10, height: 1.4, color: color),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

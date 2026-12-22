@@ -295,6 +295,24 @@ void main() {
     expect(g.sectionOf(gone), null);
   });
 
+  test('priority and optional persist, export and filter', () {
+    final t = Task.create(title: 'Globos', priority: Priority.high, optional: true, day: DateTime(2026, 12, 24));
+    final back = Task.fromJson(t.toJson());
+    expect((back.priority, back.optional), (Priority.high, true));
+    expect(Task.create(title: 'x').toJson().keys, isNot(anyOf(contains('priority'), contains('optional'))));
+    expect(Task.fromJson(t.toJson()..['priority'] = 'urgent').priority, null);
+    final g = store.addGroup('G', 'teal');
+    store.addTask(g, t);
+    expect(store.exportMarkdown(only: g), contains('prioridad alta · opcional'));
+
+    expect(matchesFilters(t, {}), true);
+    expect(matchesFilters(t, {TaskFilter.low, TaskFilter.high}), true); // either priority
+    expect(matchesFilters(t, {TaskFilter.low}), false);
+    expect(matchesFilters(t, {TaskFilter.high, TaskFilter.required}), false); // different attributes: all
+    expect(matchesFilters(t, {TaskFilter.day, TaskFilter.optional}), true);
+    expect(matchesFilters(t, {TaskFilter.day, TaskFilter.link}), false);
+  });
+
   test('day labels', () {
     final now = DateTime(2026, 12, 18);
     expect(dayLabel(DateTime(2026, 12, 18, 15), now: now), 'Hoy');
