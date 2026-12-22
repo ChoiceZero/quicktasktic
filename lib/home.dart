@@ -202,8 +202,9 @@ class _HomePageState extends State<HomePage> {
   }
 
   /// A drop on a section header, or on the card at [at].
-  void _drop(Group g, Task t, Section to, {int? at}) {
+  Future<void> _drop(Group g, Task t, Section to, {int? at}) async {
     final from = g.sectionOf(t);
+    if (to == Section.trash && from != to && !(await _confirmDelete(g, t) && mounted)) return;
     final undo = store.move(g, t, to, at: at);
     store.tick();
     if (from == to) return;

@@ -330,8 +330,8 @@ class AppStore extends ChangeNotifier {
     if (j is! Map<String, dynamic> || j['app'] != 'quicktasktic') {
       throw FormatException(tr('No es una copia de Quicktasktic', 'Not a Quicktasktic backup'));
     }
+    AppStore(file)._apply(j); // throws on a bad backup before anything here changes
     if (replace) {
-      AppStore(file)._apply(j); // throws on a bad backup before anything here changes
       _apply(j);
     } else {
       Map<String, dynamic> fresh(Object? t) => {...t as Map<String, dynamic>, 'id': newId()};

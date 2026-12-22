@@ -176,6 +176,10 @@ void main() {
     final before = store.exportJson();
     expect(() => store.importJson('{"app":"quicktasktic","settings":{"trashDays":1,"setupDone":"yes"},"groups":[]}'), throwsA(isA<TypeError>()));
     expect(store.exportJson(), before);
+    // "Add" too: a bad second group must not leave the first one behind.
+    final half = '{"app":"quicktasktic","groups":[{"id":"a","name":"ok"},{"id":"b"}]}';
+    expect(() => store.importJson(half, replace: false), throwsA(isA<TypeError>()));
+    expect(store.exportJson(), before);
   });
 
   test('import merge adds groups with fresh ids; group export holds one group', () {

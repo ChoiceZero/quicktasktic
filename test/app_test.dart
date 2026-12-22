@@ -286,6 +286,26 @@ void main() {
     expect(find.text('Pospuestas'), findsNothing); // drag state cleared: empty sections hide again
   });
 
+  testWidgets('dragging to the trash asks first when the setting is on', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    store.confirmDelete = true;
+
+    await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
+    final g = store.groups.first;
+    final t = g.tasks.first;
+    await dragTo(tester, t.title, find.text('Papelera'));
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(g.sectionOf(t), Section.pending);
+
+    await dragTo(tester, t.title, find.text('Papelera'));
+    await tester.tap(find.text('Eliminar').last);
+    await tester.pumpAndSettle();
+    expect(g.sectionOf(t), Section.trash);
+  });
+
   testWidgets('phones drag with a long press', (tester) async {
     tester.view.physicalSize = const Size(400, 1600);
     tester.view.devicePixelRatio = 1;
