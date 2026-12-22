@@ -363,6 +363,31 @@ void main() {
     expect((g.sectionOf(t), g.tasks.first), (Section.pending, t));
   });
 
+  testWidgets('saving an editor left open past the wake time does not snooze again', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final g = store.groups.first;
+    final t = g.tasks.removeAt(0)
+      ..snoozed = true
+      ..wakeAt = DateTime.now().add(const Duration(hours: 1));
+    g.snoozed.add(t);
+    store.showSnoozed = true;
+    await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
+    await tester.tap(
+      find.descendant(
+        of: find.ancestor(of: find.text(t.title), matching: find.byType(TaskCard)),
+        matching: find.byTooltip('Editar'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    store.tick(now: DateTime.now().add(const Duration(hours: 2))); // wakes while the editor is open
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    expect((g.sectionOf(t), t.wakeAt), (Section.pending, null));
+  });
+
   testWidgets('progress is edited in the editor and shown on the card', (tester) async {
     tester.view.physicalSize = const Size(1200, 900);
     tester.view.devicePixelRatio = 1;

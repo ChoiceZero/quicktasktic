@@ -51,8 +51,8 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
-    _clock = Timer.periodic(const Duration(seconds: 30), (_) => store.tick());
-    _lifecycle = AppLifecycleListener(onResume: store.tick);
+    _clock = Timer.periodic(const Duration(seconds: 30), (_) => _refresh());
+    _lifecycle = AppLifecycleListener(onResume: _refresh);
     // Fresh install: show the setup page once, over the seeded sample data.
     if (!store.setupDone) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -63,6 +63,12 @@ class _HomePageState extends State<HomePage> {
         Navigator.push(context, MaterialPageRoute(builder: (_) => SetupPage(store: store)));
       });
     }
+  }
+
+  /// Rebuilds even when nothing is due: "Tomorrow" and the trash countdown age on their own.
+  void _refresh() {
+    store.tick();
+    setState(() {});
   }
 
   @override

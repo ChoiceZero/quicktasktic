@@ -57,9 +57,6 @@ class AppStore extends ChangeNotifier {
   void _apply(Map<String, dynamic> j) {
     final s = (j['settings'] as Map<String, dynamic>?) ?? {};
     final parsed = [for (final g in (j['groups'] as List? ?? [])) Group.fromJson(g as Map<String, dynamic>)];
-    groups
-      ..clear()
-      ..addAll(parsed);
     themeMode = ThemeMode.values.asNameMap()[s['themeMode']] ?? ThemeMode.dark;
     language = s['language'] as String? ?? 'system';
     openLinksOnTap = s['openLinksOnTap'] as bool? ?? true;
@@ -70,6 +67,10 @@ class AppStore extends ChangeNotifier {
     trashDays = max(0, (s['trashDays'] as num?)?.toInt() ?? 30);
     setupDone = s['setupDone'] as bool? ?? true;
     lastView = s['lastView'] as String?;
+    // Last, so a backup with a bad setting never replaces the groups.
+    groups
+      ..clear()
+      ..addAll(parsed);
   }
 
   Map<String, dynamic> toJson() => {
@@ -206,7 +207,7 @@ class AppStore extends ChangeNotifier {
       t.doneAt = to == Section.done ? t.doneAt ?? DateTime.now() : null;
       if (to != Section.snoozed) {
         t.wakeAt = null;
-      } else if (!t.snoozed || (t.wakeAt?.isBefore(DateTime.now()) ?? false)) {
+      } else if (!t.snoozed || (from == Section.trash && (t.wakeAt?.isBefore(DateTime.now()) ?? false))) {
         t.wakeAt = defaultWake();
       }
       t.snoozed = to == Section.snoozed;

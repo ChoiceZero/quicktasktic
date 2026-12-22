@@ -138,6 +138,9 @@ class _TaskEditorState extends State<_TaskEditor> {
   late bool snoozed = widget.task.snoozed;
   late DateTime? wakeAt = widget.task.wakeAt;
 
+  /// Untouched snooze controls are not written back: the task may have woken meanwhile.
+  var snoozeEdited = false;
+
   void _save() {
     final link = normalizeUrl(url.text);
     var t = title.text.trim();
@@ -149,9 +152,12 @@ class _TaskEditorState extends State<_TaskEditor> {
       ..note = note.text.trim()
       ..place = place.text.trim().isEmpty ? null : place.text.trim()
       ..progress = progress
-      ..day = day
-      ..snoozed = snoozed
-      ..wakeAt = snoozed ? wakeAt : null;
+      ..day = day;
+    if (snoozeEdited) {
+      widget.task
+        ..snoozed = snoozed
+        ..wakeAt = snoozed ? wakeAt : null;
+    }
     Navigator.pop(context, true);
   }
 
@@ -172,8 +178,14 @@ class _TaskEditorState extends State<_TaskEditor> {
     );
     if (date == null || !mounted) return;
     final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(from));
-    if (time != null) setState(() => wakeAt = DateTime(date.year, date.month, date.day, time.hour, time.minute));
+    if (time != null) _setSnooze(true, DateTime(date.year, date.month, date.day, time.hour, time.minute));
   }
+
+  void _setSnooze(bool on, DateTime? at) => setState(() {
+    snoozeEdited = true;
+    snoozed = on;
+    wakeAt = at;
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -259,17 +271,14 @@ class _TaskEditorState extends State<_TaskEditor> {
                 secondary: const Icon(Icons.snooze),
                 title: Text(tr('Posponer', 'Snooze')),
                 value: snoozed,
-                onChanged: (v) => setState(() {
-                  snoozed = v;
-                  wakeAt = v ? AppStore.defaultWake() : null;
-                }),
+                onChanged: (v) => _setSnooze(v, v ? AppStore.defaultWake() : null),
               ),
               if (snoozed) ...[
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(tr('Volver a mostrar automáticamente', 'Show again automatically')),
                   value: w != null,
-                  onChanged: (v) => setState(() => wakeAt = v ? AppStore.defaultWake() : null),
+                  onChanged: (v) => _setSnooze(true, v ? AppStore.defaultWake() : null),
                 ),
                 if (w != null)
                   SizedBox(
