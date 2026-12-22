@@ -819,34 +819,39 @@ class _Sidebar extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             const Divider(),
-            _label(context, tr('Navegación', 'Navigation')),
-            _NavTile(
-              leading: const Icon(Icons.calendar_today_outlined, size: 16),
-              label: tr('Agenda', 'Agenda'),
-              count: due > 0 ? due : null,
-              countIsDue: true,
-              dense: dense,
-              selected: view == agendaView,
-              onTap: () => onSelect(agendaView),
-            ),
-            const SizedBox(height: 16),
-            const Divider(),
-            _label(
-              context,
-              tr('Grupos', 'Groups'),
-              trailing: SizedBox.square(
-                dimension: 24,
-                child: IconButton(
-                  tooltip: tr('Nuevo grupo', 'New group'),
-                  onPressed: onAddGroup,
-                  padding: EdgeInsets.zero,
-                  icon: const Icon(Icons.add, size: 16),
-                ),
-              ),
-            ),
             Expanded(
               child: ReorderableListView.builder(
                 buildDefaultDragHandles: false,
+                header: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _label(context, tr('Navegación', 'Navigation')),
+                    _NavTile(
+                      leading: const Icon(Icons.calendar_today_outlined, size: 16),
+                      label: tr('Agenda', 'Agenda'),
+                      count: due > 0 ? due : null,
+                      countIsDue: true,
+                      dense: dense,
+                      selected: view == agendaView,
+                      onTap: () => onSelect(agendaView),
+                    ),
+                    const SizedBox(height: 16),
+                    const Divider(),
+                    _label(
+                      context,
+                      tr('Grupos', 'Groups'),
+                      trailing: SizedBox.square(
+                        dimension: 24,
+                        child: IconButton(
+                          tooltip: tr('Nuevo grupo', 'New group'),
+                          onPressed: onAddGroup,
+                          padding: EdgeInsets.zero,
+                          icon: const Icon(Icons.add, size: 16),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
                 itemCount: store.groups.length,
                 onReorderItem: store.reorderGroups,
                 proxyDecorator: (child, _, _) => Material(color: Colors.transparent, child: child),
