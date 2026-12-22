@@ -49,6 +49,32 @@ class SettingsPage extends StatelessWidget {
                   children: [
                     openLinksTile(store),
                     ListTile(
+                      leading: const Icon(Icons.snooze),
+                      title: Text(tr('Posponer durante', 'Snooze for')),
+                      subtitle: Text(tr('Tiempo por defecto al posponer una tarea', 'Default time when snoozing a task')),
+                      trailing: DropdownButton<int>(
+                        value: store.snoozeHours,
+                        underline: const SizedBox.shrink(),
+                        items: [
+                          for (final n in {1, 3, 0, 72, 168, store.snoozeHours})
+                            DropdownMenuItem(
+                              value: n,
+                              child: Text(switch (n) {
+                                0 => tr('Hasta mañana', 'Until tomorrow'),
+                                1 => tr('1 hora', '1 hour'),
+                                72 => tr('3 días', '3 days'),
+                                168 => tr('1 semana', '1 week'),
+                                _ => tr('$n horas', '$n hours'),
+                              }),
+                            ),
+                        ],
+                        onChanged: (v) {
+                          store.snoozeHours = v!;
+                          store.changed();
+                        },
+                      ),
+                    ),
+                    ListTile(
                       leading: const Icon(Icons.auto_delete_outlined),
                       title: Text(tr('Vaciar la papelera', 'Empty the trash')),
                       subtitle: Text(tr('Pasado este tiempo, las tareas se borran para siempre', 'After this time, tasks are deleted for good')),

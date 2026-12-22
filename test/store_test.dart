@@ -226,7 +226,7 @@ void main() {
     store.addTask(g, a);
 
     store.move(g, a, Section.snoozed);
-    expect((a.snoozed, a.wakeAt), (true, AppStore.defaultWake()));
+    expect((a.snoozed, a.wakeAt), (true, store.defaultWake()));
     final wake = a.wakeAt = DateTime(2030);
     final undo = store.move(g, a, Section.done);
     expect((a.done, a.snoozed, a.wakeAt), (true, false, null));
@@ -264,7 +264,7 @@ void main() {
     store.move(g, t, Section.trash);
     store.move(g, t, Section.snoozed);
     store.tick();
-    expect((g.sectionOf(t), t.wakeAt), (Section.snoozed, AppStore.defaultWake()));
+    expect((g.sectionOf(t), t.wakeAt), (Section.snoozed, store.defaultWake()));
   });
 
   test('tick wakes due snoozed tasks and empties expired trash', () {
@@ -293,6 +293,84 @@ void main() {
     store.tick(now: now.add(const Duration(days: 8)));
     expect(g.trash, isEmpty);
     expect(g.sectionOf(gone), null);
+  });
+
+  test('priority and optional persist, export and filter', () {
+    final t = Task.create(title: 'Globos', priority: Priority.high, optional: true, day: DateTime(2026, 12, 24));
+    final back = Task.fromJson(t.toJson());
+    expect((back.priority, back.optional), (Priority.high, true));
+    expect(Task.create(title: 'x').toJson().keys, isNot(anyOf(contains('priority'), contains('optional'))));
+    expect(Task.fromJson(t.toJson()..['priority'] = 'urgent').priority, null);
+    final g = store.addGroup('G', 'teal');
+    store.addTask(g, t);
+    expect(store.exportMarkdown(only: g), contains('prioridad alta · opcional'));
+
+    expect(matchesFilters(t, {}), true);
+    expect(matchesFilters(t, {TaskFilter.low, TaskFilter.high}), true); // either priority
+    expect(matchesFilters(t, {TaskFilter.low}), false);
+    expect(matchesFilters(t, {TaskFilter.high, TaskFilter.required}), false); // different attributes: all
+    expect(matchesFilters(t, {TaskFilter.day, TaskFilter.optional}), true);
+    expect(matchesFilters(t, {TaskFilter.day, TaskFilter.link}), false);
+  });
+
+  test('default snooze time follows the setting and persists', () async {
+    final now = DateTime(2026, 12, 22, 16);
+    expect(store.defaultWake(now), DateTime(2026, 12, 23, 9));
+    store.snoozeHours = 3;
+    expect(store.defaultWake(now), DateTime(2026, 12, 22, 19));
+    store.changed();
+    await store.flush();
+    final again = AppStore(store.file);
+    await again.load();
+    expect(again.snoozeHours, 3);
+  });
+
+  test('subgroups: tree, path, reorder among siblings, export, import and delete', () async {
+    store.clearAll();
+    final a = store.addGroup('A', 'blue'), b = store.addGroup('B', 'blue');
+    final a1 = store.addGroup('a1', 'blue', parent: a.id), a2 = store.addGroup('a2', 'blue', parent: a.id);
+    final deep = store.addGroup('deep', 'blue', parent: a1.id);
+    expect(store.tree().map((e) => (e.$1.name, e.$2)), [('A', 0), ('a1', 1), ('deep', 2), ('a2', 1), ('B', 0)]);
+    expect(store.path(deep).map((g) => g.name), ['A', 'a1', 'deep']);
+    expect(store.exportMarkdown(only: a1), allOf(contains('## a1'), contains('### deep'), isNot(contains('a2'))));
+
+    store.reorderGroups(3, 1); // a2 above a1
+    expect(store.tree().map((e) => e.$1.name), ['A', 'a2', 'a1', 'deep', 'B']);
+    store.reorderGroups(0, 4); // A after B, with everything inside
+    expect(store.tree().map((e) => e.$1.name), ['B', 'A', 'a2', 'a1', 'deep']);
+
+    final one = store.exportJson(only: a1);
+    store.importJson(one, replace: false);
+    final copy = store.groups.last;
+    expect((copy.name, copy.parent, store.groups[store.groups.length - 2].parent), ('deep', store.groups[store.groups.length - 2].id, null));
+
+    await store.flush();
+    final again = AppStore(store.file);
+    await again.load();
+    expect(again.path(again.groupById(deep.id)!).length, 3);
+
+    store.removeGroup(a);
+    expect(store.tree().map((e) => e.$1.name), ['B', 'a1', 'deep']);
+    expect([a2, deep].any(store.groups.contains), false);
+    expect(b, store.tree().first.$1);
+  });
+
+  test('a missing parent or a loop never hides a group', () {
+    store.importJson(
+      '{"app":"quicktasktic","groups":[{"id":"x","name":"x","parent":"y"},{"id":"y","name":"y","parent":"x"},{"id":"z","name":"z","parent":"gone"}]}',
+    );
+    expect(store.tree().length, 3);
+  });
+
+  test('subgroups deeper than the limit move up, also when adding a backup', () {
+    final deep =
+        '{"app":"quicktasktic","groups":[{"id":"a","name":"a"},{"id":"b","name":"b","parent":"a"},'
+        '{"id":"c","name":"c","parent":"b"},{"id":"d","name":"d","parent":"c"},{"id":"e","name":"e","parent":"d"}]}';
+    for (final replace in [true, false]) {
+      store.clearAll();
+      store.importJson(deep, replace: replace);
+      expect(store.tree().map((x) => (x.$1.name, x.$2)), [('a', 0), ('b', 1), ('c', 2), ('d', 2), ('e', 2)]);
+    }
   });
 
   test('day labels', () {

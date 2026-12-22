@@ -25,6 +25,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/fonts/Geist-OFL.txt
+    - linux/packaging/quicktasktic.png # the launcher icon, also shown in the app
   fonts:
     - family: Geist
       fonts:
