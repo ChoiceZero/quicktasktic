@@ -1,69 +1,113 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<div align="center">
+
+<img src="assets/icon.svg" width="88" height="88" alt="">
 
 # Quicktasktic
 
-Tareas por grupos, como tarjetas. Android, Windows y Linux. 100% local: sin cuentas, sin Internet, sin telemetría.
+**Tasks in groups, shown as cards. Fully offline.**
 
-- **Grupos → tareas.** Crea grupos (p. ej. «🎂 Cumpleaños») y añade tareas como tarjetas. Arrastra para ordenar.
-- **Completadas abajo.** Al completar una tarea baja a la sección plegable «Completadas»; desde ahí puedes desarchivarla.
-- **Prioridad y opcionales.** Marca una tarea como baja, media o alta (etiqueta en la esquina de la tarjeta) o como opcional.
-- **Filtros.** Por prioridad, opcionales o no, y con día, enlace o nota; en los grupos, la Agenda y la búsqueda.
-- **Papelera.** Eliminar una tarea la manda a la «Papelera» del grupo; ahí se restaura o se borra para siempre, y se vacía sola pasado el tiempo que elijas en Configuración.
-- **Posponer.** Desde el editor, manda una tarea a «Pospuestas» y elige cuándo vuelve a aparecer (o que no vuelva sola).
-- **Arrastrar entre secciones.** Suelta una tarjeta en pendientes, «Pospuestas», «Completadas» o «Papelera».
-- **Varias tareas a la vez.** Pega una lista o escribe con `Mayús+Intro`: cada línea es una tarea.
-- **Configuración inicial y tutorial.** La primera vez eliges idioma, tema y enlaces; el tutorial está siempre en Configuración.
-- **Tipos de tarjeta.** Pega un enlace, email o teléfono en la barra y la tarjeta toma su color e icono: YouTube (rojo), música (verde), código (violeta), mapas (naranja), documentos (ámbar), email (turquesa), teléfono (rosa), otros enlaces (azul) y notas (neutro).
-- **Notas avanzadas.** Botones de día y enlace en la barra de añadir, lugar resaltado (se abre en el mapa) y enlaces resaltados en las notas.
-- **Progreso.** Cada tarea tiene un porcentaje editable (0-100 %) con barra en la tarjeta.
-- **Notas largas plegables.** Las notas de más de dos líneas se pliegan; «Ver más» las despliega.
-- **Agenda.** Asigna un día a cualquier tarea y míralas todas ordenadas por día (con atrasadas).
-- **Búsqueda.** `Ctrl+K` busca en títulos, enlaces y notas de todos los grupos.
-- **Exportar e importar.** Copia de seguridad `.json` o lista de texto `.md`, de todo o de un grupo. Al importar eliges «Añadir» o «Reemplazar».
-- **Idiomas.** Español e inglés; por defecto sigue el idioma del sistema.
-- **Configuración.** Tema claro/oscuro/sistema, idioma, exportar/importar, borrar datos.
-- **Acerca de.** Desarrollador, apoyo, privacidad, licencia y licencias de terceros.
+Android · Windows · Linux
 
-## Capturas
+[Download](../../releases) · [Features](#features) · [Build from source](#development)
 
-<img src="docs/screenshots/escritorio-oscuro.png" width="600" alt="Escritorio, tema oscuro">
-<img src="docs/screenshots/movil-completadas.png" width="200" alt="Móvil con completadas desplegadas">
+<img src="docs/screenshots/desktop-dark.png" width="820" alt="A group of tasks as cards, with priority tags, links, a location and a progress bar">
 
-<img src="docs/screenshots/escritorio-claro.png" width="400" alt="Tema claro"> <img src="docs/screenshots/busqueda.png" width="400" alt="Búsqueda">
-<img src="docs/screenshots/agenda.png" width="400" alt="Agenda por días"> <img src="docs/screenshots/tipos-y-exportar.png" width="400" alt="Tipos de tarjeta y exportar grupo">
-<img src="docs/screenshots/english.png" width="400" alt="Interfaz en inglés">
-<img src="docs/screenshots/configuracion.png" width="400" alt="Configuración"> <img src="docs/screenshots/acerca-de.png" width="400" alt="Acerca de">
+</div>
 
-## Descargas
+No accounts, no Internet access, no telemetry. Everything lives in one file on your device.
 
-Ver [Releases](../../releases): APK firmados (arm64, armv7, x86_64, universal), `.zip` de Windows y `.tar.gz` de Linux (incluye `install.sh`).
+## Features
 
-Todos los workflows son manuales: *Actions → (workflow) → Run workflow*.
+### Capture fast
 
-- **Release estable:** `.github/workflows/release.yml`; pide la etiqueta `vX.Y.Z` y la crea en el commit de la rama elegida.
-- **Pre-release:** `.github/workflows/prerelease.yml`; publica `vX.Y.Z-pre.N`.
-- **CI:** `.github/workflows/ci.yml`; analyze, tests y build de las 3 plataformas sin publicar.
+- Type and press `Enter`. Paste a list, or use `Shift+Enter`, to add one task per line.
+- Paste a link, email or phone number and the card takes its colour and icon: YouTube, music, code, maps, documents, email, phone, web or plain note.
+- Attach a day or a link straight from the input bar.
+- The three dots under the edit button snooze a task or send it to the trash.
 
-## Desarrollo
+### Describe the work
+
+- Notes with highlighted links; long ones fold to two lines.
+- A location that opens in the map.
+- Progress from 0 to 100%.
+- Priority (low, mid, high) as a tag in the card's corner, and an *optional* mark.
+
+### Stay organised
+
+- Colour-coded groups, with up to two levels of subgroups, added from the button next to the filter. Drag groups and cards to reorder them.
+- **Agenda:** every task with a day, overdue ones first.
+- **Search** (`Ctrl+K`) across titles, links, places and notes.
+- **Filters** by priority, optional or not, and with a day, link or note.
+
+### Nothing gets lost
+
+Each group has its own sections below the pending tasks. Drag a card into any of them, or back out.
+
+| Section | What it holds |
+| --- | --- |
+| **Snoozed** | Set aside from the card menu or the editor. Comes back after the default time set in Settings, at a date you choose, or stays until you move it. |
+| **Completed** | Finished tasks, ready to unarchive. |
+| **Trash** | Deleted tasks. Restore them, or delete them for good after a confirmation; emptied after 1, 7, 30 (default) or 90 days, or never. |
+
+<div align="center">
+<img src="docs/screenshots/sections.png" width="820" alt="Snoozed, completed and trash sections under a group">
+</div>
+
+## Screenshots
+
+<div align="center">
+<img src="docs/screenshots/desktop-light.png" width="410" alt="Light theme">
+<img src="docs/screenshots/agenda.png" width="410" alt="Agenda grouped by day">
+<br>
+<img src="docs/screenshots/mobile.png" width="260" alt="A group on a phone">
+<img src="docs/screenshots/mobile-agenda.png" width="260" alt="Agenda on a phone, light theme">
+</div>
+
+## Download
+
+Get the latest build from [Releases](../../releases).
+
+| Platform | File |
+| --- | --- |
+| Android | Signed `.apk` (arm64, armv7, x86_64 or universal) |
+| Windows | `.zip` |
+| Linux | `.tar.gz`, with `install.sh` |
+
+## Your data
+
+- Stored as `quicktasktic.json` in the app's support folder. The app asks for no Internet permission.
+- Export everything, or one group, as a `.json` backup or a `.md` checklist. Importing can add to your data or replace it.
+- Back up before going back to an older version: it may drop information added by newer ones.
+
+The interface is available in English and Spanish (it follows your system), with light and dark themes.
+
+## Development
+
+Built with [Flutter](https://flutter.dev); CI uses 3.50.3.
 
 ```sh
 flutter pub get
+flutter analyze
 flutter test
-flutter run -d linux   # o windows / un dispositivo Android
+flutter run -d linux   # or windows, or an Android device
 ```
 
-### Firma de Android
+### Android signing
 
-Local: `android/key.properties` (ignorado por git) con `storeFile`, `storePassword`, `keyAlias`, `keyPassword`.
-Sin él, `--release` firma con la clave debug.
+Locally, create `android/key.properties` (ignored by git) with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`. Without it, `--release` signs with the debug key.
 
-CI: secretos del repositorio `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+In CI, set the repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`.
 
-## Privacidad
+### Workflows
 
-La app no pide permiso de Internet. Los datos viven en un único archivo JSON en el dispositivo
-(`quicktasktic.json` en la carpeta de soporte de la app).
+All are manual: *Actions → workflow → Run workflow*.
 
-## Licencia
+| Workflow | Does |
+| --- | --- |
+| `ci.yml` | Analyze, test and build the three platforms without publishing |
+| `release.yml` | Publishes a stable `vX.Y.Z` release from the chosen branch |
+| `prerelease.yml` | Publishes `vX.Y.Z-pre.N` |
+
+## License
 
 [MIT](LICENSE) © 2026 Unax Martinez Llorente
