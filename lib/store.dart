@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -23,6 +24,11 @@ class AppStore extends ChangeNotifier {
   bool openLinksOnTap = true;
   bool confirmDelete = false;
   bool showCompleted = false;
+  bool showSnoozed = false;
+  bool showTrash = false;
+
+  /// Days a task stays in the trash; 0 keeps it until deleted by hand.
+  int trashDays = 30;
 
   /// False only on a fresh install until the first-run setup page is finished;
   /// files from before the setup page existed count as done.
@@ -43,7 +49,9 @@ class AppStore extends ChangeNotifier {
       // Keep the unreadable file instead of overwriting the user's data.
       await file.rename('${file.path}.corrupt-${DateTime.now().millisecondsSinceEpoch}');
       groups.clear();
+      return;
     }
+    tick();
   }
 
   void _apply(Map<String, dynamic> j) {
@@ -57,6 +65,9 @@ class AppStore extends ChangeNotifier {
     openLinksOnTap = s['openLinksOnTap'] as bool? ?? true;
     confirmDelete = s['confirmDelete'] as bool? ?? false;
     showCompleted = s['showCompleted'] as bool? ?? false;
+    showSnoozed = s['showSnoozed'] as bool? ?? false;
+    showTrash = s['showTrash'] as bool? ?? false;
+    trashDays = max(0, (s['trashDays'] as num?)?.toInt() ?? 30);
     setupDone = s['setupDone'] as bool? ?? true;
     lastView = s['lastView'] as String?;
   }
@@ -70,6 +81,9 @@ class AppStore extends ChangeNotifier {
       'openLinksOnTap': openLinksOnTap,
       'confirmDelete': confirmDelete,
       'showCompleted': showCompleted,
+      'showSnoozed': showSnoozed,
+      'showTrash': showTrash,
+      'trashDays': trashDays,
       'setupDone': setupDone,
       'lastView': ?lastView,
     },
@@ -159,8 +173,9 @@ class AppStore extends ChangeNotifier {
     changed();
   }
 
+  /// On top of the pending list, or of the snoozed one when [t] is snoozed.
   void addTask(Group g, Task t) {
-    g.tasks.insert(0, t);
+    g.list(t.snoozed ? Section.snoozed : Section.pending).insert(0, t);
     changed();
   }
 
@@ -170,29 +185,55 @@ class AppStore extends ChangeNotifier {
     changed();
   }
 
-  void reorderTasks(Group g, int from, int to) {
-    g.tasks.insert(to, g.tasks.removeAt(from));
-    changed();
+  /// Snoozing without a chosen time wakes the task the next morning.
+  static DateTime defaultWake([DateTime? now]) {
+    final d = now ?? DateTime.now();
+    return DateTime(d.year, d.month, d.day + 1, 9);
   }
 
-  void complete(Group g, Task t) {
-    g.tasks.remove(t);
-    t.doneAt = DateTime.now();
-    g.done.insert(0, t);
+  /// Moves [t] to section [to], or reorders it there. [at] is the final index; by default
+  /// the end of the pending list and the top of the others. Returns a callback that undoes it.
+  VoidCallback move(Group g, Task t, Section to, {int? at}) {
+    final from = g.sectionOf(t);
+    if (from == null) return () {};
+    final index = g.list(from).indexOf(t);
+    final (doneAt, deletedAt, snoozed, wakeAt) = (t.doneAt, t.deletedAt, t.snoozed, t.wakeAt);
+    g.list(from).removeAt(index);
+    if (to == Section.trash) {
+      t.deletedAt ??= DateTime.now();
+    } else {
+      t.deletedAt = null;
+      t.doneAt = to == Section.done ? t.doneAt ?? DateTime.now() : null;
+      if (to != Section.snoozed) {
+        t.wakeAt = null;
+      } else if (!t.snoozed || (t.wakeAt?.isBefore(DateTime.now()) ?? false)) {
+        t.wakeAt = defaultWake();
+      }
+      t.snoozed = to == Section.snoozed;
+    }
+    final list = g.list(to);
+    list.insert((at ?? (to == Section.pending ? list.length : 0)).clamp(0, list.length), t);
     changed();
+    return () {
+      final now = g.sectionOf(t);
+      if (now == null) return;
+      g.list(now).remove(t);
+      t
+        ..doneAt = doneAt
+        ..deletedAt = deletedAt
+        ..snoozed = snoozed
+        ..wakeAt = wakeAt;
+      final back = g.list(from);
+      back.insert(index.clamp(0, back.length), t);
+      changed();
+    };
   }
 
-  /// Un-archive: back to the end of the pending list, or to [at].
-  void restore(Group g, Task t, {int? at}) {
-    g.done.remove(t);
-    t.doneAt = null;
-    g.tasks.insert((at ?? g.tasks.length).clamp(0, g.tasks.length), t);
-    changed();
-  }
-
-  /// Removes [t]; returns a callback that puts it back where it was.
+  /// Deletes [t] for good; returns a callback that puts it back where it was.
   VoidCallback removeTask(Group g, Task t) {
-    final list = t.done ? g.done : g.tasks;
+    final from = g.sectionOf(t);
+    if (from == null) return () {};
+    final list = g.list(from);
     final i = list.indexOf(t);
     list.removeAt(i);
     changed();
@@ -202,6 +243,31 @@ class AppStore extends ChangeNotifier {
     };
   }
 
+  /// Brings back snoozed tasks whose time has come and empties expired trash.
+  void tick({DateTime? now}) {
+    final at = now ?? DateTime.now();
+    var dirty = false;
+    for (final g in groups) {
+      final woken = [
+        for (final t in g.snoozed)
+          if (t.wakeAt != null && !t.wakeAt!.isAfter(at)) t,
+      ];
+      for (final t in woken) {
+        g.snoozed.remove(t);
+        t
+          ..snoozed = false
+          ..wakeAt = null;
+      }
+      g.tasks.insertAll(0, woken);
+      final before = g.trash.length;
+      if (trashDays > 0) {
+        g.trash.removeWhere((t) => t.deletedAt != null && !t.deletedAt!.add(Duration(days: trashDays)).isAfter(at));
+      }
+      dirty = dirty || woken.isNotEmpty || g.trash.length != before;
+    }
+    if (dirty) changed();
+  }
+
   /// Pending tasks that have a day, soonest first.
   List<(Group, Task)> agenda() => [
     for (final g in groups)
@@ -209,7 +275,7 @@ class AppStore extends ChangeNotifier {
         if (t.day != null) (g, t),
   ]..sort((a, b) => a.$2.day!.compareTo(b.$2.day!));
 
-  /// Tasks whose title, link or note contain [query] (any case), pending first.
+  /// Tasks whose title, link or note contain [query] (any case), pending first. Trash excluded.
   List<(Group, Task)> search(String query) {
     final q = query.trim().toLowerCase();
     bool hit(Task t) => '${t.title}\n${t.url ?? ''}\n${t.place ?? ''}\n${t.note}'.toLowerCase().contains(q);
@@ -218,7 +284,7 @@ class AppStore extends ChangeNotifier {
         for (final t in g.tasks)
           if (hit(t)) (g, t),
       for (final g in groups)
-        for (final t in g.done)
+        for (final t in [...g.snoozed, ...g.done])
           if (hit(t)) (g, t),
     ];
   }
@@ -231,7 +297,8 @@ class AppStore extends ChangeNotifier {
   /// Full backup, or just [only] (its file still imports like a backup).
   String exportJson({Group? only}) {
     final j = toJson();
-    if (only != null) j['groups'] = [only.toJson()];
+    // A single group is for sharing: its deleted tasks stay here.
+    if (only != null) j['groups'] = [only.toJson()..remove('trash')];
     return const JsonEncoder.withIndent(' ').convert(j);
   }
 
@@ -240,7 +307,7 @@ class AppStore extends ChangeNotifier {
     final b = StringBuffer();
     for (final g in only == null ? groups : [only]) {
       b.writeln('## ${g.name}\n');
-      for (final t in [...g.tasks, ...g.done]) {
+      for (final t in [...g.tasks, ...g.snoozed, ...g.done]) {
         final title = t.url == null ? t.title : '[${t.title}](${t.url})';
         final day = t.day == null ? '' : ' · ${t.day!.toIso8601String().substring(0, 10)}';
         final place = t.place == null ? '' : ' · 📍 ${t.place}';
@@ -272,13 +339,13 @@ class AppStore extends ChangeNotifier {
           Group.fromJson({
             ...g,
             'id': newId(),
-            'tasks': (g['tasks'] as List? ?? []).map(fresh).toList(),
-            'done': (g['done'] as List? ?? []).map(fresh).toList(),
+            for (final key in ['tasks', 'snoozed', 'done', 'trash']) key: (g[key] as List? ?? []).map(fresh).toList(),
           }),
         );
       }
     }
     changed();
+    tick();
   }
 
   void clearAll() {

@@ -4,8 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:quicktasktic/main.dart';
-import 'package:quicktasktic/models.dart' show dateOnly;
+import 'package:quicktasktic/models.dart' show Section, Task, dateOnly;
 import 'package:quicktasktic/store.dart';
+import 'package:quicktasktic/task_card.dart';
 
 void main() {
   late Directory dir;
@@ -193,6 +194,173 @@ void main() {
     store.changed();
     await tester.pump();
     expect(find.text('Calle Mayor 3'), findsOneWidget);
+  });
+
+  /// Drags a card by its handle (wide) onto whatever [target] finds once the drag has started.
+  Future<void> dragTo(WidgetTester tester, String title, Finder target) async {
+    final card = find.ancestor(of: find.text(title), matching: find.byType(TaskCard));
+    final gesture = await tester.startGesture(tester.getCenter(find.descendant(of: card, matching: find.byIcon(Icons.drag_indicator))));
+    await gesture.moveBy(const Offset(0, 30));
+    await tester.pump();
+    await gesture.moveTo(tester.getCenter(target));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('cards drag between pending, snoozed, completed and trash', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
+    final g = store.groups.first;
+    final t = g.tasks.first;
+    expect(find.text('Papelera'), findsNothing); // empty sections stay out of the way
+
+    await dragTo(tester, t.title, find.text('Papelera'));
+    expect(g.sectionOf(t), Section.trash);
+    await tester.tap(find.text('Papelera'));
+    await tester.pumpAndSettle();
+    expect(find.text('Se borra en 30 días'), findsOneWidget);
+
+    await dragTo(tester, t.title, find.text('Pospuestas'));
+    expect(g.sectionOf(t), Section.snoozed);
+    await tester.tap(find.text('Pospuestas'));
+    await tester.pumpAndSettle();
+
+    await dragTo(tester, t.title, find.text('Completadas'));
+    expect((g.sectionOf(t), t.snoozed), (Section.done, false));
+    await tester.tap(find.text('Completadas'));
+    await tester.pumpAndSettle();
+
+    await dragTo(tester, t.title, find.text('Suelta aquí para dejarla pendiente'));
+    expect((g.sectionOf(t), g.tasks.last, t.done), (Section.pending, t, false));
+
+    // Onto a card: takes its place.
+    final first = g.tasks.first;
+    await dragTo(tester, t.title, find.text(first.title));
+    expect(g.tasks.first, t);
+    await dragTo(tester, t.title, find.text(first.title));
+    expect(g.tasks.indexOf(t), 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('holding a drag at the bottom edge keeps scrolling to the end', (tester) async {
+    tester.view.physicalSize = const Size(1200, 500);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
+    final scroll = tester.widget<CustomScrollView>(find.byType(CustomScrollView).last).controller!; // first: sidebar
+    final gesture = await tester.startGesture(tester.getCenter(find.byIcon(Icons.drag_indicator).first));
+    await gesture.moveBy(const Offset(0, 30));
+    await tester.pump();
+    await gesture.moveTo(const Offset(700, 495));
+    await tester.pumpAndSettle();
+    expect(scroll.offset, scroll.position.maxScrollExtent);
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a drag survives its card scrolling far out of view', (tester) async {
+    tester.view.physicalSize = const Size(1200, 500);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final g = store.groups.first;
+    g.tasks.addAll([for (var i = 0; i < 40; i++) Task.create(title: 'n$i')]);
+    final t = g.tasks.first;
+    await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
+    final gesture = await tester.startGesture(tester.getCenter(find.byIcon(Icons.drag_indicator).first));
+    await gesture.moveBy(const Offset(0, 30));
+    await tester.pump();
+    await gesture.moveTo(const Offset(700, 495));
+    await tester.pumpAndSettle();
+    expect(find.text(t.title), findsOneWidget); // only the drag preview: the card itself is gone
+    await gesture.moveTo(tester.getCenter(find.text('Papelera')));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(g.sectionOf(t), Section.trash);
+    expect(find.text('Pospuestas'), findsNothing); // drag state cleared: empty sections hide again
+  });
+
+  testWidgets('phones drag with a long press', (tester) async {
+    tester.view.physicalSize = const Size(400, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
+    final g = store.groups.first;
+    final t = g.tasks.first;
+    final gesture = await tester.startGesture(tester.getCenter(find.text(t.title)));
+    await tester.pump(const Duration(seconds: 1));
+    await gesture.moveBy(const Offset(0, 30));
+    await tester.pump();
+    await gesture.moveTo(tester.getCenter(find.text('Papelera')));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(g.sectionOf(t), Section.trash);
+  });
+
+  testWidgets('delete goes to the trash; restore and delete for good from there', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
+    final g = store.groups.first;
+    final t = g.tasks.first;
+    await tester.tap(find.byTooltip('Eliminar').first);
+    await tester.pumpAndSettle();
+    expect(g.trash, [t]);
+
+    await tester.tap(find.text('Papelera'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Restaurar'));
+    await tester.pumpAndSettle();
+    expect(g.tasks.last, t);
+
+    await tester.tap(
+      find.descendant(
+        of: find.ancestor(of: find.text(t.title), matching: find.byType(TaskCard)),
+        matching: find.byTooltip('Eliminar'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Eliminar para siempre'));
+    await tester.pumpAndSettle();
+    expect(g.sectionOf(t), null);
+  });
+
+  testWidgets('snooze from the editor, with and without coming back', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
+    final g = store.groups.first;
+    final t = g.tasks.first;
+    await tester.tap(find.byTooltip('Editar').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Posponer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Volver a mostrar automáticamente')); // off: stays until moved
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    expect((g.sectionOf(t), t.wakeAt), (Section.snoozed, null));
+
+    await tester.tap(find.text('Pospuestas'));
+    await tester.pumpAndSettle();
+    final card = find.ancestor(of: find.text(t.title), matching: find.byType(TaskCard));
+    await tester.tap(find.descendant(of: card, matching: find.byTooltip('Editar')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Posponer'));
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    expect((g.sectionOf(t), g.tasks.first), (Section.pending, t));
   });
 
   testWidgets('progress is edited in the editor and shown on the card', (tester) async {

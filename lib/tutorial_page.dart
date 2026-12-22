@@ -33,8 +33,8 @@ List<(IconData, String, String)> _steps() => [
     Icons.check_circle_outline,
     tr('Completa y archiva', 'Complete and archive'),
     tr(
-      'Marca una tarea y baja a «Completadas». Desde ahí puedes desarchivarla, y siempre puedes deshacer desde el aviso inferior.',
-      'Tick a task and it moves to "Completed". You can unarchive it from there, and undo from the notice at the bottom.',
+      'Marca una tarea y baja a «Completadas»; al eliminarla va a la «Papelera». Arrastra tarjetas entre esas secciones y «Pospuestas».',
+      'Tick a task and it moves to "Completed"; delete it and it goes to "Trash". Drag cards between those sections and "Snoozed".',
     ),
   ),
   (
@@ -97,7 +97,11 @@ class _TutorialPageState extends State<TutorialPage> {
                               const SizedBox(height: 24),
                               Text(title, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
                               const SizedBox(height: 12),
-                              Text(body, textAlign: TextAlign.center, style: TextStyle(color: p.muted, height: 1.5)),
+                              Text(
+                                body,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: p.muted, height: 1.5),
+                              ),
                             ],
                           ),
                         ),

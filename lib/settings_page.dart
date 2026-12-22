@@ -43,16 +43,36 @@ class SettingsPage extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
               children: [
                 SettingsSection(tr('Apariencia', 'Appearance')),
-                SettingsCard(
-                  children: [
-                    themeTile(store),
-                    languageTile(store),
-                  ],
-                ),
+                SettingsCard(children: [themeTile(store), languageTile(store)]),
                 SettingsSection(tr('Tareas', 'Tasks')),
                 SettingsCard(
                   children: [
                     openLinksTile(store),
+                    ListTile(
+                      leading: const Icon(Icons.auto_delete_outlined),
+                      title: Text(tr('Vaciar la papelera', 'Empty the trash')),
+                      subtitle: Text(tr('Pasado este tiempo, las tareas se borran para siempre', 'After this time, tasks are deleted for good')),
+                      trailing: DropdownButton<int>(
+                        value: store.trashDays,
+                        underline: const SizedBox.shrink(),
+                        items: [
+                          for (final n in {1, 7, 30, 90, 0, store.trashDays})
+                            DropdownMenuItem(
+                              value: n,
+                              child: Text(switch (n) {
+                                0 => tr('Nunca', 'Never'),
+                                1 => tr('1 día', '1 day'),
+                                _ => tr('$n días', '$n days'),
+                              }),
+                            ),
+                        ],
+                        onChanged: (v) {
+                          store.trashDays = v!;
+                          store.changed();
+                          store.tick();
+                        },
+                      ),
+                    ),
                     SwitchListTile(
                       secondary: const Icon(Icons.delete_outline),
                       title: Text(tr('Confirmar antes de eliminar', 'Confirm before deleting')),
