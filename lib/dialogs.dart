@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'l10n.dart';
 import 'models.dart';
+import 'store.dart';
 import 'theme.dart';
 
 Future<bool> confirm(BuildContext context, String title, String body, {String? action}) async =>
@@ -134,6 +135,11 @@ class _TaskEditorState extends State<_TaskEditor> {
   late final note = HighlightingController(text: widget.task.note, linkColor: context.palette.accentFor(LinkKind.web));
   late DateTime? day = widget.task.day;
   late int progress = widget.task.progress;
+  late bool snoozed = widget.task.snoozed;
+  late DateTime? wakeAt = widget.task.wakeAt;
+
+  /// Untouched snooze controls are not written back: the task may have woken meanwhile.
+  var snoozeEdited = false;
 
   void _save() {
     final link = normalizeUrl(url.text);
@@ -147,6 +153,11 @@ class _TaskEditorState extends State<_TaskEditor> {
       ..place = place.text.trim().isEmpty ? null : place.text.trim()
       ..progress = progress
       ..day = day;
+    if (snoozeEdited) {
+      widget.task
+        ..snoozed = snoozed
+        ..wakeAt = snoozed ? wakeAt : null;
+    }
     Navigator.pop(context, true);
   }
 
@@ -156,9 +167,30 @@ class _TaskEditorState extends State<_TaskEditor> {
     if (picked != null) setState(() => day = picked);
   }
 
+  Future<void> _pickWake() async {
+    final now = DateTime.now();
+    final from = wakeAt ?? AppStore.defaultWake();
+    final date = await showDatePicker(
+      context: context,
+      initialDate: from.isBefore(now) ? now : from,
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: DateTime(now.year + 10),
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(from));
+    if (time != null) _setSnooze(true, DateTime(date.year, date.month, date.day, time.hour, time.minute));
+  }
+
+  void _setSnooze(bool on, DateTime? at) => setState(() {
+    snoozeEdited = true;
+    snoozed = on;
+    wakeAt = at;
+  });
+
   @override
   Widget build(BuildContext context) {
     final d = day;
+    final w = wakeAt;
     return AlertDialog(
       title: Text(widget.isNew ? tr('Nueva tarea', 'New task') : tr('Editar tarea', 'Edit task')),
       content: SizedBox(
@@ -211,7 +243,11 @@ class _TaskEditorState extends State<_TaskEditor> {
                   ),
                   SizedBox(
                     width: 40,
-                    child: Text('$progress%', textAlign: TextAlign.end, style: TextStyle(fontFamily: mono, fontSize: 12, color: context.palette.muted)),
+                    child: Text(
+                      '$progress%',
+                      textAlign: TextAlign.end,
+                      style: TextStyle(fontFamily: mono, fontSize: 12, color: context.palette.muted),
+                    ),
                   ),
                 ],
               ),
@@ -229,6 +265,31 @@ class _TaskEditorState extends State<_TaskEditor> {
                     IconButton(tooltip: tr('Quitar día', 'Remove day'), onPressed: () => setState(() => day = null), icon: const Icon(Icons.close)),
                 ],
               ),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                secondary: const Icon(Icons.snooze),
+                title: Text(tr('Posponer', 'Snooze')),
+                value: snoozed,
+                onChanged: (v) => _setSnooze(v, v ? AppStore.defaultWake() : null),
+              ),
+              if (snoozed) ...[
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(tr('Volver a mostrar automáticamente', 'Show again automatically')),
+                  value: w != null,
+                  onChanged: (v) => _setSnooze(true, v ? AppStore.defaultWake() : null),
+                ),
+                if (w != null)
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: _pickWake,
+                      icon: const Icon(Icons.schedule, size: 18),
+                      label: Text('${dayLabel(w)} ${TimeOfDay.fromDateTime(w).format(context)}'),
+                    ),
+                  ),
+              ],
             ],
           ),
         ),

@@ -13,7 +13,9 @@ class TaskCard extends StatefulWidget {
     required this.task,
     required this.onToggle,
     required this.onTap,
-    required this.onEdit,
+    this.onEdit,
+    this.trashed = false,
+    this.status,
     this.onDelete,
     this.onPlace,
     this.dragHandle,
@@ -23,8 +25,14 @@ class TaskCard extends StatefulWidget {
   final Task task;
   final VoidCallback onToggle;
   final VoidCallback onTap;
-  final VoidCallback onEdit;
+  final VoidCallback? onEdit;
   final VoidCallback? onDelete;
+
+  /// In the trash: [onToggle] restores and [onDelete] is for good.
+  final bool trashed;
+
+  /// Extra line for the section it is in (wake time, days until deletion).
+  final (IconData, String)? status;
 
   /// Tapping the highlighted location.
   final VoidCallback? onPlace;
@@ -52,15 +60,16 @@ class _TaskCardState extends State<TaskCard> {
 
   @override
   Widget build(BuildContext context) {
-    final TaskCard(:task, :onTap, :onEdit, :onDelete, :onPlace, :dragHandle, :groupLabel) = widget;
+    final TaskCard(:task, :onTap, :onEdit, :trashed, :status, :onDelete, :onPlace, :dragHandle, :groupLabel) = widget;
     final p = context.palette;
     final light = Theme.of(context).brightness == Brightness.light;
     final accent = p.accentFor(task.kind);
-    final done = task.done;
+    final done = task.done || trashed;
     final day = task.day;
     final overdue = !done && day != null && dateOnly(day).isBefore(dateOnly(DateTime.now()));
 
     final meta = <Widget>[
+      if (status != null) _Meta(icon: status.$1, label: status.$2, color: p.muted),
       if (day != null) _Meta(icon: Icons.event_outlined, label: dayLabel(day), color: overdue ? p.negative : p.muted),
       if (task.place != null) _Meta(icon: Icons.place_outlined, label: task.place!, color: done ? p.muted : p.accentFor(LinkKind.maps), onTap: onPlace),
       if (groupLabel != null) _Meta(icon: Icons.folder_outlined, label: groupLabel, color: p.muted),
@@ -91,11 +100,14 @@ class _TaskCardState extends State<TaskCard> {
                   padding: const EdgeInsets.fromLTRB(4, 8, 8, 8),
                   child: Row(
                     children: [
-                      IconButton(
-                        tooltip: done ? tr('Marcar como pendiente', 'Mark as pending') : tr('Completar', 'Complete'),
-                        onPressed: _toggle,
-                        icon: Icon(Icons.check_rounded, color: done ? brand : p.muted, size: 20),
-                      ),
+                      if (trashed)
+                        const SizedBox(width: 8)
+                      else
+                        IconButton(
+                          tooltip: done ? tr('Marcar como pendiente', 'Mark as pending') : tr('Completar', 'Complete'),
+                          onPressed: _toggle,
+                          icon: Icon(Icons.check_rounded, color: done ? brand : p.muted, size: 20),
+                        ),
                       _KindIcon(kind: task.kind, accent: accent, muted: done ? p.muted : null),
                       const SizedBox(width: 12),
                       Expanded(
@@ -145,7 +157,10 @@ class _TaskCardState extends State<TaskCard> {
                                       ),
                                     ),
                                     const SizedBox(width: 8),
-                                    Text('${task.progress}%', style: TextStyle(fontFamily: mono, fontSize: 11, color: p.muted)),
+                                    Text(
+                                      '${task.progress}%',
+                                      style: TextStyle(fontFamily: mono, fontSize: 11, color: p.muted),
+                                    ),
                                   ],
                                 ),
                               ),
@@ -158,11 +173,18 @@ class _TaskCardState extends State<TaskCard> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      if (done)
+                      if (trashed)
+                        IconButton(tooltip: tr('Restaurar', 'Restore'), onPressed: _toggle, icon: const Icon(Icons.restore_from_trash_outlined))
+                      else if (done)
                         IconButton(tooltip: tr('Desarchivar', 'Unarchive'), onPressed: _toggle, icon: const Icon(Icons.unarchive_outlined))
                       else
                         IconButton(tooltip: tr('Editar', 'Edit'), onPressed: onEdit, icon: const Icon(Icons.edit_outlined)),
-                      if (onDelete != null) IconButton(tooltip: tr('Eliminar', 'Delete'), onPressed: onDelete, icon: const Icon(Icons.close)),
+                      if (onDelete != null)
+                        IconButton(
+                          tooltip: trashed ? tr('Eliminar para siempre', 'Delete for good') : tr('Eliminar', 'Delete'),
+                          onPressed: onDelete,
+                          icon: Icon(trashed ? Icons.delete_forever_outlined : Icons.close),
+                        ),
                       ?dragHandle,
                     ],
                   ),

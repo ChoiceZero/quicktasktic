@@ -57,8 +57,24 @@ String prettyUrl(String url) {
 /// Links, emails and phones inside free text, for highlighting.
 Iterable<RegExpMatch> linkMatches(String text) => _urlRe.allMatches(text);
 
+/// Where a task sits inside its group.
+enum Section { pending, snoozed, done, trash }
+
 class Task {
-  Task({required this.id, required this.title, this.url, this.note = '', this.place, this.progress = 0, this.day, this.doneAt, required this.createdAt});
+  Task({
+    required this.id,
+    required this.title,
+    this.url,
+    this.note = '',
+    this.place,
+    this.progress = 0,
+    this.day,
+    this.doneAt,
+    this.snoozed = false,
+    this.wakeAt,
+    this.deletedAt,
+    required this.createdAt,
+  });
 
   factory Task.create({required String title, String? url, String note = '', String? place, int progress = 0, DateTime? day}) =>
       Task(id: newId(), title: title, url: normalizeUrl(url), note: note, place: place, progress: progress, day: day, createdAt: DateTime.now());
@@ -91,6 +107,13 @@ class Task {
   int progress;
   DateTime? day;
   DateTime? doneAt;
+
+  /// Hidden from the pending list; comes back at [wakeAt], or stays until moved when that is null.
+  bool snoozed;
+  DateTime? wakeAt;
+
+  /// When it went to the trash; [doneAt] and the snooze are kept so restoring puts it back.
+  DateTime? deletedAt;
   final DateTime createdAt;
 
   bool get done => doneAt != null;
@@ -105,6 +128,9 @@ class Task {
     if (progress > 0) 'progress': progress,
     if (day != null) 'day': day!.toIso8601String(),
     if (doneAt != null) 'doneAt': doneAt!.toIso8601String(),
+    if (snoozed) 'snoozed': true,
+    if (wakeAt != null) 'wakeAt': wakeAt!.toIso8601String(),
+    if (deletedAt != null) 'deletedAt': deletedAt!.toIso8601String(),
     'createdAt': createdAt.toIso8601String(),
   };
 
@@ -117,12 +143,19 @@ class Task {
     progress: ((j['progress'] as num?) ?? 0).round().clamp(0, 100),
     day: j['day'] == null ? null : DateTime.parse(j['day'] as String),
     doneAt: j['doneAt'] == null ? null : DateTime.parse(j['doneAt'] as String),
+    snoozed: j['snoozed'] as bool? ?? false,
+    wakeAt: j['wakeAt'] == null ? null : DateTime.parse(j['wakeAt'] as String),
+    deletedAt: j['deletedAt'] == null ? null : DateTime.parse(j['deletedAt'] as String),
     createdAt: DateTime.parse(j['createdAt'] as String),
   );
 }
 
 class Group {
-  Group({required this.id, required this.name, this.color = 'blue', List<Task>? tasks, List<Task>? done}) : tasks = tasks ?? [], done = done ?? [];
+  Group({required this.id, required this.name, this.color = 'blue', List<Task>? tasks, List<Task>? snoozed, List<Task>? done, List<Task>? trash})
+    : tasks = tasks ?? [],
+      snoozed = snoozed ?? [],
+      done = done ?? [],
+      trash = trash ?? [];
 
   final String id;
   String name;
@@ -133,24 +166,51 @@ class Group {
   /// Pending tasks, in the user's order.
   final List<Task> tasks;
 
+  final List<Task> snoozed;
+
   /// Completed tasks, most recently completed first.
   final List<Task> done;
+
+  /// Deleted tasks, most recently deleted first; purged after `AppStore.trashDays`.
+  final List<Task> trash;
+
+  List<Task> list(Section s) => switch (s) {
+    Section.pending => tasks,
+    Section.snoozed => snoozed,
+    Section.done => done,
+    Section.trash => trash,
+  };
+
+  /// Null once [t] is gone for good.
+  Section? sectionOf(Task t) {
+    for (final s in Section.values) {
+      if (list(s).contains(t)) return s;
+    }
+    return null;
+  }
 
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
     'color': color,
     'tasks': tasks.map((t) => t.toJson()).toList(),
+    'snoozed': snoozed.map((t) => t.toJson()).toList(),
     'done': done.map((t) => t.toJson()).toList(),
+    'trash': trash.map((t) => t.toJson()).toList(),
   };
 
-  factory Group.fromJson(Map<String, dynamic> j) => Group(
-    id: j['id'] as String,
-    name: j['name'] as String,
-    color: (j['color'] as String?) ?? 'blue',
-    tasks: [for (final t in (j['tasks'] as List? ?? [])) Task.fromJson(t as Map<String, dynamic>)],
-    done: [for (final t in (j['done'] as List? ?? [])) Task.fromJson(t as Map<String, dynamic>)],
-  );
+  factory Group.fromJson(Map<String, dynamic> j) {
+    List<Task> read(String key) => [for (final t in (j[key] as List? ?? [])) Task.fromJson(t as Map<String, dynamic>)];
+    return Group(
+      id: j['id'] as String,
+      name: j['name'] as String,
+      color: (j['color'] as String?) ?? 'blue',
+      tasks: read('tasks'),
+      snoozed: read('snoozed'),
+      done: read('done'),
+      trash: read('trash'),
+    );
+  }
 }
 
 DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);

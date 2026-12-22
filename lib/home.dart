@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ffi' show Abi;
 
 import 'package:flutter/services.dart';
@@ -37,9 +38,21 @@ class _HomePageState extends State<HomePage> {
   DateTime? _day;
   String? _link;
 
+  /// The task being dragged between sections; empty sections show up as targets meanwhile.
+  Task? _drag;
+  final _scroll = ScrollController();
+  EdgeDraggingAutoScroller? _autoScroller;
+  Offset _dragAt = Offset.zero;
+
+  /// Wakes snoozed tasks and empties expired trash while the app is open.
+  late final Timer _clock;
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
+    _clock = Timer.periodic(const Duration(seconds: 30), (_) => _refresh());
+    _lifecycle = AppLifecycleListener(onResume: _refresh);
     // Fresh install: show the setup page once, over the seeded sample data.
     if (!store.setupDone) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -50,6 +63,20 @@ class _HomePageState extends State<HomePage> {
         Navigator.push(context, MaterialPageRoute(builder: (_) => SetupPage(store: store)));
       });
     }
+  }
+
+  /// Rebuilds even when nothing is due: "Tomorrow" and the trash countdown age on their own.
+  void _refresh() {
+    store.tick();
+    setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _clock.cancel();
+    _lifecycle.dispose();
+    _scroll.dispose();
+    super.dispose();
   }
 
   String get view {
@@ -95,7 +122,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _deleteGroup(Group g) async {
-    final n = g.tasks.length + g.done.length;
+    final n = g.tasks.length + g.snoozed.length + g.done.length;
     if (!await confirm(
       context,
       tr('Eliminar «${g.name}»', 'Delete "${g.name}"'),
@@ -131,32 +158,75 @@ class _HomePageState extends State<HomePage> {
     t.url ??= normalizeUrl(_link);
     if (await editTask(context, t, isNew: true)) {
       store.addTask(g, t);
+      store.tick();
       _input.clear();
       setState(() => _day = _link = null);
     }
   }
 
+  /// The check button and right swipe: complete, un-archive or restore from the trash.
   void _toggle(Group g, Task t) {
-    if (t.done) {
-      store.restore(g, t);
-      _snack(tr('Tarea desarchivada', 'Task unarchived'));
-    } else {
-      final i = g.tasks.indexOf(t);
-      store.complete(g, t);
-      _snack(tr('Completada: ${t.title}', 'Completed: ${t.title}'), undo: () => store.restore(g, t, at: i));
+    switch (g.sectionOf(t)) {
+      case null:
+        return;
+      case Section.trash:
+        store.move(g, t, t.done ? Section.done : (t.snoozed ? Section.snoozed : Section.pending));
+        store.tick();
+        _snack(tr('Tarea restaurada', 'Task restored'));
+      case Section.done:
+        store.move(g, t, Section.pending);
+        _snack(tr('Tarea desarchivada', 'Task unarchived'));
+      case Section.pending || Section.snoozed:
+        final undo = store.move(g, t, Section.done);
+        _snack(tr('Completada: ${t.title}', 'Completed: ${t.title}'), undo: undo);
     }
   }
 
-  Future<bool> _confirmDelete(Task t) async =>
-      !store.confirmDelete || await confirm(context, tr('Eliminar tarea', 'Delete task'), tr('«${t.title}» se eliminará.', '"${t.title}" will be deleted.'));
+  Future<bool> _confirmDelete(Group g, Task t) async =>
+      !store.confirmDelete ||
+      await confirm(
+        context,
+        tr('Eliminar tarea', 'Delete task'),
+        g.sectionOf(t) == Section.trash
+            ? tr('«${t.title}» se eliminará para siempre.', '"${t.title}" will be deleted for good.')
+            : tr('«${t.title}» irá a la papelera.', '"${t.title}" will move to the trash.'),
+      );
 
+  /// To the trash; from the trash, for good.
   void _delete(Group g, Task t) {
-    final undo = store.removeTask(g, t);
-    _snack(tr('Tarea eliminada', 'Task deleted'), undo: undo);
+    if (g.sectionOf(t) == Section.trash) {
+      _snack(tr('Eliminada para siempre', 'Deleted for good'), undo: store.removeTask(g, t));
+    } else {
+      _snack(tr('Movida a la papelera', 'Moved to trash'), undo: store.move(g, t, Section.trash));
+    }
   }
 
-  Future<void> _edit(Task t) async {
-    if (await editTask(context, t)) store.changed();
+  /// A drop on a section header, or on the card at [at].
+  Future<void> _drop(Group g, Task t, Section to, {int? at}) async {
+    final from = g.sectionOf(t);
+    if (to == Section.trash && from != to && !(await _confirmDelete(g, t) && mounted)) return;
+    final undo = store.move(g, t, to, at: at);
+    store.tick();
+    if (from == to) return;
+    _snack(switch (to) {
+      Section.pending => tr('Movida a pendientes', 'Moved to pending'),
+      Section.snoozed => tr('Tarea pospuesta', 'Task snoozed'),
+      Section.done => tr('Completada: ${t.title}', 'Completed: ${t.title}'),
+      Section.trash => tr('Movida a la papelera', 'Moved to trash'),
+    }, undo: undo);
+  }
+
+  Future<void> _edit(Group g, Task t) async {
+    if (!await editTask(context, t)) return;
+    final at = g.sectionOf(t);
+    if (t.snoozed && at == Section.pending) {
+      store.move(g, t, Section.snoozed);
+    } else if (!t.snoozed && at == Section.snoozed) {
+      store.move(g, t, Section.pending, at: 0);
+    } else {
+      store.changed();
+    }
+    store.tick();
   }
 
   Future<void> _pickDay() async {
@@ -367,53 +437,97 @@ class _HomePageState extends State<HomePage> {
   EdgeInsets _pad(bool wide) => EdgeInsets.symmetric(horizontal: wide ? 32 : 16);
 
   Widget _groupView(Group g, bool wide) {
-    return CustomScrollView(
-      slivers: [
-        SliverPadding(
-          padding: _pad(wide).copyWith(top: wide ? 24 : 12, bottom: 16),
-          sliver: SliverToBoxAdapter(child: _addBar(g)),
-        ),
+    final dragFrom = _drag == null ? null : g.sectionOf(_drag!);
+    // Every sliver is always present: adding one mid-drag would rebuild the card being dragged.
+    List<Widget> section(Section s, String label, bool open, void Function(bool) setOpen) {
+      final items = g.list(s);
+      return [
         SliverPadding(
           padding: _pad(wide),
-          sliver: SliverReorderableList(
-            itemCount: g.tasks.length,
-            onReorderItem: (a, b) => store.reorderTasks(g, a, b),
-            proxyDecorator: (child, _, _) =>
-                Material(color: Colors.transparent, elevation: 8, shadowColor: Colors.black45, borderRadius: BorderRadius.circular(12), child: child),
-            itemBuilder: (_, i) => _taskItem(g, g.tasks[i], wide, index: i),
+          sliver: SliverToBoxAdapter(
+            child: items.isEmpty && _drag == null
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: DragTarget<Task>(
+                      onWillAcceptWithDetails: (d) => g.sectionOf(d.data) != s,
+                      onAcceptWithDetails: (d) => _drop(g, d.data, s),
+                      builder: (_, over, _) => _SectionHeader(
+                        label: label,
+                        count: items.length,
+                        expanded: open,
+                        highlight: over.isNotEmpty,
+                        onTap: () {
+                          setOpen(!open);
+                          store.changed();
+                        },
+                      ),
+                    ),
+                  ),
           ),
         ),
-        if (g.tasks.isEmpty)
-          SliverToBoxAdapter(
-            child: _Quiet(
-              icon: Icons.task_alt,
-              title: tr('Nada pendiente', 'Nothing pending'),
-              body: tr('Escribe arriba para añadir una tarea', 'Type above to add a task'),
-            ),
-          ),
-        if (g.done.isNotEmpty) ...[
+        SliverPadding(
+          padding: _pad(wide).copyWith(top: open && items.isNotEmpty ? 8 : 0),
+          sliver: SliverList.builder(itemCount: open ? items.length : 0, itemBuilder: (_, i) => _taskItem(g, items[i], wide, draggable: true)),
+        ),
+      ];
+    }
+
+    return Listener(
+      // The list scrolls when a drag nears its top or bottom edge.
+      onPointerMove: (e) {
+        if (_drag == null) return;
+        _dragAt = e.position;
+        _edgeScroll();
+      },
+      child: CustomScrollView(
+        controller: _scroll,
+        slivers: [
           SliverPadding(
-            padding: _pad(wide).copyWith(top: 16),
+            padding: _pad(wide).copyWith(top: wide ? 24 : 12, bottom: 16),
+            sliver: SliverToBoxAdapter(child: _addBar(g)),
+          ),
+          SliverPadding(
+            padding: _pad(wide),
+            sliver: SliverList.builder(itemCount: g.tasks.length, itemBuilder: (_, i) => _taskItem(g, g.tasks[i], wide, draggable: true)),
+          ),
+          SliverPadding(
+            padding: _pad(wide),
             sliver: SliverToBoxAdapter(
-              child: _CompletedHeader(
-                count: g.done.length,
-                expanded: store.showCompleted,
-                onTap: () {
-                  store.showCompleted = !store.showCompleted;
-                  store.changed();
-                },
-              ),
+              child: dragFrom != null && dragFrom != Section.pending
+                  ? DragTarget<Task>(
+                      onAcceptWithDetails: (d) => _drop(g, d.data, Section.pending),
+                      builder: (_, over, _) => _PendingDrop(highlight: over.isNotEmpty),
+                    )
+                  : g.tasks.isEmpty
+                  ? _Quiet(
+                      icon: Icons.task_alt,
+                      title: tr('Nada pendiente', 'Nothing pending'),
+                      body: tr('Escribe arriba para añadir una tarea', 'Type above to add a task'),
+                    )
+                  : null,
             ),
           ),
-          if (store.showCompleted)
-            SliverPadding(
-              padding: _pad(wide).copyWith(top: 8),
-              sliver: SliverList.builder(itemCount: g.done.length, itemBuilder: (_, i) => _taskItem(g, g.done[i], wide)),
-            ),
+          ...section(Section.snoozed, tr('Pospuestas', 'Snoozed'), store.showSnoozed, (v) => store.showSnoozed = v),
+          ...section(Section.done, tr('Completadas', 'Completed'), store.showCompleted, (v) => store.showCompleted = v),
+          ...section(Section.trash, tr('Papelera', 'Trash'), store.showTrash, (v) => store.showTrash = v),
+          const SliverToBoxAdapter(child: SizedBox(height: 48)),
         ],
-        const SliverToBoxAdapter(child: SizedBox(height: 48)),
-      ],
+      ),
     );
+  }
+
+  void _edgeScroll() {
+    if (_drag == null || !_scroll.hasClients) return;
+    // Called again after every step, so it keeps going while the pointer rests at the edge.
+    _autoScroller ??= EdgeDraggingAutoScroller(_scroll.position.context as ScrollableState, onScrollViewScrolled: _edgeScroll, velocityScalar: 20);
+    _autoScroller!.startAutoScrollIfNecessary(Rect.fromCircle(center: _dragAt, radius: 32));
+  }
+
+  void _endDrag() {
+    _autoScroller?.stopAutoScroll();
+    _autoScroller = null;
+    if (mounted) setState(() => _drag = null);
   }
 
   Widget _addBar(Group g) {
@@ -507,43 +621,124 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _taskItem(Group g, Task t, bool wide, {int? index, bool showGroup = false}) {
+  /// Trash cards: how long until they are deleted for good.
+  (IconData, String)? _status(Task t, Section s) {
+    if (s == Section.snoozed) {
+      final w = t.wakeAt;
+      return (Icons.snooze, w == null ? tr('Pospuesta', 'Snoozed') : '${dayLabel(w)} ${TimeOfDay.fromDateTime(w).format(context)}');
+    }
+    if (s != Section.trash || store.trashDays == 0 || t.deletedAt == null) return null;
+    final left = t.deletedAt!.add(Duration(days: store.trashDays)).difference(DateTime.now());
+    final days = (left.inMinutes / Duration.minutesPerDay).ceil();
+    return (Icons.auto_delete_outlined, days <= 1 ? tr('Se borra en 1 día', 'Deletes in 1 day') : tr('Se borra en $days días', 'Deletes in $days days'));
+  }
+
+  Widget _taskItem(Group g, Task t, bool wide, {bool draggable = false, bool showGroup = false}) {
     final p = context.palette;
-    Widget card = TaskCard(
+    final s = g.sectionOf(t)!;
+    final trashed = s == Section.trash;
+    TaskCard card([Widget? handle]) => TaskCard(
       task: t,
+      trashed: trashed,
+      status: _status(t, s),
       groupLabel: showGroup ? g.name : null,
       onToggle: () => _toggle(g, t),
       onTap: () => _tap(t),
-      onEdit: () => _edit(t),
+      onEdit: s == Section.pending || s == Section.snoozed ? () => _edit(g, t) : null,
       onPlace: t.place == null ? null : () => _openPlace(t),
-      onDelete: wide
+      // Phones delete by swiping; in the trash the button is the obvious way out.
+      onDelete: wide || trashed
           ? () async {
-              if (await _confirmDelete(t)) _delete(g, t);
+              if (await _confirmDelete(g, t)) _delete(g, t);
             }
           : null,
-      dragHandle: wide && index != null
-          ? ReorderableDragStartListener(
-              index: index,
-              child: MouseRegion(
-                cursor: SystemMouseCursors.grab,
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Icon(Icons.drag_indicator, color: p.muted),
-                ),
-              ),
-            )
-          : null,
+      dragHandle: handle,
     );
-    card = Dismissible(
-      key: ValueKey('swipe-${t.id}'),
-      background: _SwipeBg(icon: t.done ? Icons.unarchive_outlined : Icons.check, color: brand, left: true),
-      secondaryBackground: _SwipeBg(icon: Icons.delete_outline, color: p.negative, left: false),
-      confirmDismiss: (dir) async => dir == DismissDirection.startToEnd || await _confirmDelete(t),
+    Widget swipe(Widget child) => Dismissible(
+      key: ValueKey('swipe-${s.name}-${t.id}'),
+      background: _SwipeBg(
+        icon: switch (s) {
+          Section.done => Icons.unarchive_outlined,
+          Section.trash => Icons.restore_from_trash_outlined,
+          _ => Icons.check,
+        },
+        color: brand,
+        left: true,
+      ),
+      secondaryBackground: _SwipeBg(icon: trashed ? Icons.delete_forever_outlined : Icons.delete_outline, color: p.negative, left: false),
+      confirmDismiss: (dir) async => dir == DismissDirection.startToEnd || await _confirmDelete(g, t),
       onDismissed: (dir) => dir == DismissDirection.startToEnd ? _toggle(g, t) : _delete(g, t),
-      child: card,
+      child: child,
     );
-    if (!wide && index != null) card = ReorderableDelayedDragStartListener(index: index, child: card);
-    return Padding(key: ValueKey(t.id), padding: const EdgeInsets.only(bottom: 8), child: card);
+
+    if (!draggable) {
+      return Padding(key: ValueKey(t.id), padding: const EdgeInsets.only(bottom: 8), child: swipe(card()));
+    }
+    return Padding(
+      key: ValueKey(t.id),
+      padding: const EdgeInsets.only(bottom: 8),
+      child: LayoutBuilder(
+        builder: (itemContext, box) {
+          // Solid, so completed and trashed cards stay readable; slightly see-through to show the target.
+          final feedback = Opacity(
+            opacity: .85,
+            child: SizedBox(
+              width: box.maxWidth,
+              child: Material(color: p.card, elevation: 8, shadowColor: Colors.black45, borderRadius: BorderRadius.circular(12), child: card()),
+            ),
+          );
+          // Keep the card under the pointer where it was grabbed, not where the handle starts.
+          Offset anchor(Draggable<Object> _, BuildContext _, Offset position) => (itemContext.findRenderObject()! as RenderBox).globalToLocal(position);
+          void start() => setState(() => _drag = t);
+          final handle = !wide
+              ? null
+              : Draggable<Task>(
+                  data: t,
+                  feedback: feedback,
+                  dragAnchorStrategy: anchor,
+                  onDragStarted: start,
+                  onDragCompleted: _endDrag,
+                  onDraggableCanceled: (_, _) => _endDrag(),
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.grab,
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Icon(Icons.drag_indicator, color: p.muted),
+                    ),
+                  ),
+                );
+          Widget child = swipe(card(handle));
+          if (!wide) {
+            child = LongPressDraggable<Task>(
+              data: t,
+              feedback: feedback,
+              dragAnchorStrategy: anchor,
+              onDragStarted: start,
+              onDragCompleted: _endDrag,
+              onDraggableCanceled: (_, _) => _endDrag(),
+              child: child,
+            );
+          }
+          return DragTarget<Task>(
+            onWillAcceptWithDetails: (d) => d.data != t,
+            // Takes this card's place: below it when coming from above, above it otherwise.
+            onAcceptWithDetails: (d) => _drop(g, d.data, s, at: g.list(s).indexOf(t)),
+            builder: (_, over, _) {
+              final from = over.isEmpty ? -1 : g.list(s).indexOf(over.first!);
+              final line = BorderSide(color: over.isEmpty ? Colors.transparent : brand, width: 2);
+              final below = from >= 0 && from < g.list(s).indexOf(t);
+              return DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  border: Border(top: below ? BorderSide.none : line, bottom: below ? line : BorderSide.none),
+                ),
+                child: Opacity(opacity: _drag == t ? .35 : 1, child: child),
+              );
+            },
+          );
+        },
+      ),
+    );
   }
 
   Widget _sectionLabel(String text, {Color? color, bool first = false}) => Padding(
@@ -648,45 +843,73 @@ class _Quiet extends StatelessWidget {
   }
 }
 
-class _CompletedHeader extends StatelessWidget {
-  const _CompletedHeader({required this.count, required this.expanded, required this.onTap});
+/// Collapsible section title; also a place to drop a dragged task.
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({required this.label, required this.count, required this.expanded, required this.highlight, required this.onTap});
+  final String label;
   final int count;
   final bool expanded;
+  final bool highlight;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return InkWell(
-      onTap: onTap,
+    return Material(
+      color: highlight ? brand.withValues(alpha: .18) : Colors.transparent,
       borderRadius: BorderRadius.circular(8),
-      hoverColor: p.hairline,
-      child: SizedBox(
-        height: 36,
-        child: Row(
-          children: [
-            const SizedBox(width: 4),
-            AnimatedRotation(
-              turns: expanded ? 0 : -.25,
-              duration: quick,
-              curve: ease,
-              child: Icon(Icons.expand_more, color: p.muted),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              tr('Completadas', 'Completed'),
-              style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13, color: p.secondary),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              '$count',
-              style: TextStyle(fontFamily: mono, fontSize: 12, color: p.muted),
-            ),
-            const SizedBox(width: 12),
-            const Expanded(child: Divider()),
-          ],
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        hoverColor: p.hairline,
+        child: SizedBox(
+          height: 36,
+          child: Row(
+            children: [
+              const SizedBox(width: 4),
+              AnimatedRotation(
+                turns: expanded ? 0 : -.25,
+                duration: quick,
+                curve: ease,
+                child: Icon(Icons.expand_more, color: p.muted),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                label,
+                style: TextStyle(fontWeight: FontWeight.w500, fontSize: 13, color: p.secondary),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '$count',
+                style: TextStyle(fontFamily: mono, fontSize: 12, color: p.muted),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(child: Divider()),
+            ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// Shown while dragging a snoozed, completed or deleted task: drop here to make it pending.
+class _PendingDrop extends StatelessWidget {
+  const _PendingDrop({required this.highlight});
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Container(
+      height: 56,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: highlight ? brand.withValues(alpha: .18) : null,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: highlight ? brand : p.muted),
+      ),
+      child: Text(tr('Suelta aquí para dejarla pendiente', 'Drop here to make it pending'), style: TextStyle(fontSize: 13, color: p.secondary)),
     );
   }
 }

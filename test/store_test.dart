@@ -114,11 +114,11 @@ void main() {
     final t1 = Task.create(title: '1'), t2 = Task.create(title: '2');
     store.addTask(g, t2);
     store.addTask(g, t1); // newest on top: [1, 2]
-    store.complete(g, t1);
+    store.move(g, t1, Section.done);
     expect(g.tasks, [t2]);
     expect(g.done.first, t1);
     expect(t1.done, isTrue);
-    store.restore(g, t1, at: 0);
+    store.move(g, t1, Section.pending, at: 0);
     expect(g.tasks, [t1, t2]);
     expect(g.done, isEmpty);
     expect(t1.done, isFalse);
@@ -129,7 +129,7 @@ void main() {
     for (final n in ['c', 'b', 'a']) {
       store.addTask(g, Task.create(title: n));
     }
-    store.reorderTasks(g, 0, 2);
+    store.move(g, g.tasks[0], Section.pending, at: 2);
     expect(g.tasks.map((t) => t.title), ['b', 'c', 'a']);
     final undo = store.removeTask(g, g.tasks[1]);
     expect(g.tasks.map((t) => t.title), ['b', 'a']);
@@ -140,7 +140,7 @@ void main() {
   test('saves and reloads from disk', () async {
     final g = store.addGroup('Cumple', 'pink');
     store.addTask(g, Task.create(title: 'Tarta', url: 'youtu.be/x', day: DateTime(2026, 12, 24)));
-    store.complete(g, g.tasks.first);
+    store.move(g, g.tasks.first, Section.done);
     store.themeMode = .light;
     store.changed();
     await store.flush();
@@ -170,6 +170,16 @@ void main() {
     store.clearAll();
     store.importJson(backup);
     expect(store.groups.length, before);
+  });
+
+  test('a backup that fails half way through changes nothing', () {
+    final before = store.exportJson();
+    expect(() => store.importJson('{"app":"quicktasktic","settings":{"trashDays":1,"setupDone":"yes"},"groups":[]}'), throwsA(isA<TypeError>()));
+    expect(store.exportJson(), before);
+    // "Add" too: a bad second group must not leave the first one behind.
+    final half = '{"app":"quicktasktic","groups":[{"id":"a","name":"ok"},{"id":"b"}]}';
+    expect(() => store.importJson(half, replace: false), throwsA(isA<TypeError>()));
+    expect(store.exportJson(), before);
   });
 
   test('import merge adds groups with fresh ids; group export holds one group', () {
@@ -204,9 +214,85 @@ void main() {
     for (final t in [a, b, c]) {
       store.addTask(g, t);
     }
-    store.complete(g, a);
+    store.move(g, a, Section.done);
     expect(store.search('tarta').map((e) => e.$2), [b, a]);
     expect(store.search('zzz'), isEmpty);
+  });
+
+  test('trash and snooze: move, undo, persist', () async {
+    final g = store.addGroup('G', 'blue');
+    final a = Task.create(title: 'a'), b = Task.create(title: 'zzb');
+    store.addTask(g, b);
+    store.addTask(g, a);
+
+    store.move(g, a, Section.snoozed);
+    expect((a.snoozed, a.wakeAt), (true, AppStore.defaultWake()));
+    final wake = a.wakeAt = DateTime(2030);
+    final undo = store.move(g, a, Section.done);
+    expect((a.done, a.snoozed, a.wakeAt), (true, false, null));
+    undo(); // back to snoozed with its own wake time
+    expect((g.sectionOf(a), a.wakeAt, a.done), (Section.snoozed, wake, false));
+
+    // The trash remembers where it came from.
+    store.move(g, b, Section.done);
+    final doneAt = b.doneAt;
+    store.move(g, b, Section.trash);
+    expect((g.sectionOf(b), b.doneAt, b.deletedAt != null), (Section.trash, doneAt, true));
+    expect(store.search('zzb'), isEmpty);
+    expect(store.exportMarkdown(only: g), isNot(contains('zzb')));
+    expect(store.exportJson(only: g), isNot(contains(b.id)));
+    expect(store.exportJson(), contains(b.id));
+
+    await store.flush();
+    final again = AppStore(store.file);
+    await again.load();
+    final g2 = again.groups.last;
+    expect((g2.snoozed.single.wakeAt, g2.snoozed.single.snoozed, g2.trash.single.title), (wake, true, 'zzb'));
+
+    store.importJson(store.exportJson(), replace: false);
+    final copy = store.groups.last;
+    expect((copy.snoozed.length, copy.trash.length), (1, 1));
+    expect(copy.trash.single.id, isNot(b.id));
+  });
+
+  test('dropping into snoozed never keeps a wake time that already passed', () {
+    final g = store.addGroup('G', 'blue');
+    final t = Task.create(title: 'x');
+    store.addTask(g, t);
+    store.move(g, t, Section.snoozed);
+    t.wakeAt = DateTime(2000); // expired while it sat in the trash
+    store.move(g, t, Section.trash);
+    store.move(g, t, Section.snoozed);
+    store.tick();
+    expect((g.sectionOf(t), t.wakeAt), (Section.snoozed, AppStore.defaultWake()));
+  });
+
+  test('tick wakes due snoozed tasks and empties expired trash', () {
+    final g = store.addGroup('G', 'blue');
+    final timed = Task.create(title: 'timed'), forever = Task.create(title: 'forever'), gone = Task.create(title: 'gone');
+    for (final t in [forever, timed, gone]) {
+      store.addTask(g, t);
+    }
+    store.move(g, timed, Section.snoozed);
+    store.move(g, forever, Section.snoozed);
+    forever.wakeAt = null;
+    store.move(g, gone, Section.trash);
+    final now = DateTime.now();
+
+    store.tick(now: now);
+    expect((g.snoozed.length, g.trash.length), (2, 1));
+
+    store.trashDays = 0; // never
+    store.tick(now: now.add(const Duration(days: 400)));
+    expect(g.tasks, [timed]);
+    expect((timed.snoozed, timed.wakeAt), (false, null));
+    expect(g.snoozed, [forever]);
+    expect(g.trash, [gone]);
+
+    store.trashDays = 7;
+    store.tick(now: now.add(const Duration(days: 8)));
+    expect(g.trash, isEmpty);
+    expect(g.sectionOf(gone), null);
   });
 
   test('day labels', () {
