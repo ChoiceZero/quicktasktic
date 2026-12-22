@@ -45,6 +45,8 @@ android {
                 storePassword = signing("storePassword", "ANDROID_KEYSTORE_PASSWORD")
                 keyAlias = signing("keyAlias", "ANDROID_KEY_ALIAS")
                 keyPassword = signing("keyPassword", "ANDROID_KEY_PASSWORD")
+                // Adds scheme v3 next to v2, so the key can be rotated later.
+                enableV3Signing = true
             }
         }
     }
