@@ -352,6 +352,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Eliminar para siempre'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancelar')); // asks even with the setting off
+    await tester.pumpAndSettle();
+    expect(g.sectionOf(t), Section.trash);
+    await tester.tap(find.byTooltip('Eliminar para siempre'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Eliminar').last);
+    await tester.pumpAndSettle();
     expect(g.sectionOf(t), null);
   });
 
@@ -448,6 +455,69 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(FilterChip), findsNothing);
     expect(find.text('Sin prioridad'), findsOneWidget);
+  });
+
+  testWidgets('the three-dot menu snoozes for the set time or trashes', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    store.snoozeHours = 3;
+
+    await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
+    final g = store.groups.first;
+    final a = g.tasks[0], b = g.tasks[1];
+    final before = DateTime.now();
+    await tester.tap(find.byTooltip('Más').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Posponer'));
+    await tester.pumpAndSettle();
+    expect(g.sectionOf(a), Section.snoozed);
+    expect(a.wakeAt!.difference(before).inMinutes, inInclusiveRange(179, 180));
+
+    await tester.tap(find.byTooltip('Más').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mover a la papelera'));
+    await tester.pumpAndSettle();
+    expect(g.sectionOf(b), Section.trash);
+  });
+
+  testWidgets('a subgroup is created from the header button and shown in the sidebar and path', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
+    final parent = store.groups.first;
+    await tester.tap(find.byTooltip('Nuevo subgrupo'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Nombre'), 'Hijo');
+    await tester.tap(find.text('Crear'));
+    await tester.pumpAndSettle();
+    final child = store.groups.last;
+    expect((child.name, child.parent, child.color), ('Hijo', parent.id, parent.color));
+    // Indented under its parent in the sidebar.
+    final names = find.text('Hijo');
+    expect(tester.getTopLeft(names.first).dx, greaterThan(tester.getTopLeft(find.text(parent.name).first).dx));
+    expect(find.text('/'), findsNWidgets(2)); // Grupos / parent / Hijo
+    await tester.tap(find.text(parent.name).last); // the path links back up
+    await tester.pumpAndSettle();
+    expect(store.lastView, parent.id);
+  });
+
+  testWidgets('the deepest level offers no subgroup, and long names are cut on a phone', (tester) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final top = store.groups.first;
+    final a = store.addGroup('Vacaciones de verano en la costa', 'blue', parent: top.id);
+    final b = store.addGroup('Reservas de hoteles y vuelos', 'blue', parent: a.id);
+    store.lastView = b.id;
+    await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
+    expect(tester.takeException(), isNull); // nothing overflows
+    expect(tester.widget<Text>(find.text(a.name)).overflow, TextOverflow.ellipsis);
+    expect(find.byTooltip('Filtrar'), findsOneWidget);
+    expect(find.byTooltip('Nuevo subgrupo'), findsNothing);
   });
 
   testWidgets('progress is edited in the editor and shown on the card', (tester) async {

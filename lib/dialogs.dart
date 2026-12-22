@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'l10n.dart';
 import 'models.dart';
-import 'store.dart';
 import 'theme.dart';
 
 Future<bool> confirm(BuildContext context, String title, String body, {String? action}) async =>
@@ -20,9 +19,9 @@ Future<bool> confirm(BuildContext context, String title, String body, {String? a
     false;
 
 /// Creates or edits a group. Returns (name, colour key) or null when cancelled.
-Future<(String, String)?> editGroup(BuildContext context, {Group? group}) {
+Future<(String, String)?> editGroup(BuildContext context, {Group? group, Group? parent}) {
   final name = TextEditingController(text: group?.name);
-  var color = group?.color ?? 'blue';
+  var color = group?.color ?? parent?.color ?? 'blue';
   return showDialog<(String, String)>(
     context: context,
     builder: (c) => StatefulBuilder(
@@ -34,7 +33,13 @@ Future<(String, String)?> editGroup(BuildContext context, {Group? group}) {
         }
 
         return AlertDialog(
-          title: Text(group == null ? tr('Nuevo grupo', 'New group') : tr('Editar grupo', 'Edit group')),
+          title: Text(
+            group != null
+                ? tr('Editar grupo', 'Edit group')
+                : parent == null
+                ? tr('Nuevo grupo', 'New group')
+                : tr('Nuevo subgrupo de «${parent.name}»', 'New subgroup of "${parent.name}"'),
+          ),
           content: SizedBox(
             width: 360,
             child: Column(
@@ -111,18 +116,19 @@ Future<String?> askLink(BuildContext context, String? current) {
 }
 
 /// Full task editor. Edits [task] in place; returns true when saved.
-Future<bool> editTask(BuildContext context, Task task, {bool isNew = false}) async {
+Future<bool> editTask(BuildContext context, Task task, {required DateTime Function() defaultWake, bool isNew = false}) async {
   final saved = await showDialog<bool>(
     context: context,
-    builder: (_) => _TaskEditor(task: task, isNew: isNew),
+    builder: (_) => _TaskEditor(task: task, isNew: isNew, defaultWake: defaultWake),
   );
   return saved ?? false;
 }
 
 class _TaskEditor extends StatefulWidget {
-  const _TaskEditor({required this.task, required this.isNew});
+  const _TaskEditor({required this.task, required this.isNew, required this.defaultWake});
   final Task task;
   final bool isNew;
+  final DateTime Function() defaultWake;
 
   @override
   State<_TaskEditor> createState() => _TaskEditorState();
@@ -173,7 +179,7 @@ class _TaskEditorState extends State<_TaskEditor> {
 
   Future<void> _pickWake() async {
     final now = DateTime.now();
-    final from = wakeAt ?? AppStore.defaultWake();
+    final from = wakeAt ?? widget.defaultWake();
     final date = await showDatePicker(
       context: context,
       initialDate: from.isBefore(now) ? now : from,
@@ -301,14 +307,14 @@ class _TaskEditorState extends State<_TaskEditor> {
                 secondary: const Icon(Icons.snooze),
                 title: Text(tr('Posponer', 'Snooze')),
                 value: snoozed,
-                onChanged: (v) => _setSnooze(v, v ? AppStore.defaultWake() : null),
+                onChanged: (v) => _setSnooze(v, v ? widget.defaultWake() : null),
               ),
               if (snoozed) ...[
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(tr('Volver a mostrar automáticamente', 'Show again automatically')),
                   value: w != null,
-                  onChanged: (v) => _setSnooze(true, v ? AppStore.defaultWake() : null),
+                  onChanged: (v) => _setSnooze(true, v ? widget.defaultWake() : null),
                 ),
                 if (w != null)
                   SizedBox(

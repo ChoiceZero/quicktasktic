@@ -214,7 +214,7 @@ class Task {
 }
 
 class Group {
-  Group({required this.id, required this.name, this.color = 'blue', List<Task>? tasks, List<Task>? snoozed, List<Task>? done, List<Task>? trash})
+  Group({required this.id, required this.name, this.color = 'blue', this.parent, List<Task>? tasks, List<Task>? snoozed, List<Task>? done, List<Task>? trash})
     : tasks = tasks ?? [],
       snoozed = snoozed ?? [],
       done = done ?? [],
@@ -222,6 +222,9 @@ class Group {
 
   final String id;
   String name;
+
+  /// Id of the group this one is a subgroup of; null at the top level.
+  String? parent;
 
   /// Key into `groupColors` (theme.dart): the group's dot.
   String color;
@@ -256,6 +259,7 @@ class Group {
     'id': id,
     'name': name,
     'color': color,
+    if (parent != null) 'parent': parent,
     'tasks': tasks.map((t) => t.toJson()).toList(),
     'snoozed': snoozed.map((t) => t.toJson()).toList(),
     'done': done.map((t) => t.toJson()).toList(),
@@ -268,6 +272,7 @@ class Group {
       id: j['id'] as String,
       name: j['name'] as String,
       color: (j['color'] as String?) ?? 'blue',
+      parent: j['parent'] as String?,
       tasks: read('tasks'),
       snoozed: read('snoozed'),
       done: read('done'),

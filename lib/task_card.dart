@@ -18,6 +18,8 @@ class TaskCard extends StatefulWidget {
     this.status,
     this.onDelete,
     this.onPlace,
+    this.onSnooze,
+    this.onTrash,
     this.dragHandle,
     this.groupLabel,
   });
@@ -33,6 +35,10 @@ class TaskCard extends StatefulWidget {
 
   /// Extra line for the section it is in (wake time, days until deletion).
   final (IconData, String)? status;
+
+  /// The three-dot menu under the edit button.
+  final VoidCallback? onSnooze;
+  final VoidCallback? onTrash;
 
   /// Tapping the highlighted location.
   final VoidCallback? onPlace;
@@ -60,7 +66,7 @@ class _TaskCardState extends State<TaskCard> {
 
   @override
   Widget build(BuildContext context) {
-    final TaskCard(:task, :onTap, :onEdit, :trashed, :status, :onDelete, :onPlace, :dragHandle, :groupLabel) = widget;
+    final TaskCard(:task, :onTap, :onEdit, :trashed, :status, :onDelete, :onPlace, :onSnooze, :onTrash, :dragHandle, :groupLabel) = widget;
     final p = context.palette;
     final light = Theme.of(context).brightness == Brightness.light;
     final accent = p.accentFor(task.kind);
@@ -72,7 +78,7 @@ class _TaskCardState extends State<TaskCard> {
       if (status != null) _Meta(icon: status.$1, label: status.$2, color: p.muted),
       if (day != null) _Meta(icon: Icons.event_outlined, label: dayLabel(day), color: overdue ? p.negative : p.muted),
       if (task.place != null) _Meta(icon: Icons.place_outlined, label: task.place!, color: done ? p.muted : p.accentFor(LinkKind.maps), onTap: onPlace),
-      if (groupLabel != null) _Meta(icon: Icons.folder_outlined, label: groupLabel, color: p.muted),
+      if (groupLabel != null) _Meta(icon: Icons.folder_outlined, label: groupLabel, color: p.muted, oneLine: true),
       if (task.optional)
         Text(
           tr('opcional', 'optional'),
@@ -175,7 +181,27 @@ class _TaskCardState extends State<TaskCard> {
                               if (meta.isNotEmpty)
                                 Padding(
                                   padding: const EdgeInsets.only(top: 4),
-                                  child: Wrap(spacing: 12, runSpacing: 4, children: meta),
+                                  child: Wrap(
+                                    runSpacing: 4,
+                                    children: [
+                                      // The bar travels with the text before it, so a wrapped line never starts with one.
+                                      for (final (i, item) in meta.indexed)
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Flexible(child: item),
+                                            if (i < meta.length - 1)
+                                              Padding(
+                                                padding: const EdgeInsets.symmetric(horizontal: 6),
+                                                child: Text(
+                                                  '|',
+                                                  style: TextStyle(fontFamily: mono, fontSize: 11, height: 1.4, color: p.muted),
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                    ],
+                                  ),
                                 ),
                             ],
                           ),
@@ -186,7 +212,36 @@ class _TaskCardState extends State<TaskCard> {
                         else if (done)
                           IconButton(tooltip: tr('Desarchivar', 'Unarchive'), onPressed: _toggle, icon: const Icon(Icons.unarchive_outlined))
                         else
-                          IconButton(tooltip: tr('Editar', 'Edit'), onPressed: onEdit, icon: const Icon(Icons.edit_outlined)),
+                          Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: tr('Editar', 'Edit'),
+                                onPressed: onEdit,
+                                visualDensity: VisualDensity.compact,
+                                icon: const Icon(Icons.edit_outlined),
+                              ),
+                              if (onTrash != null)
+                                PopupMenuButton<VoidCallback>(
+                                  tooltip: tr('Más', 'More'),
+                                  position: PopupMenuPosition.under,
+                                  style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                                  icon: const Icon(Icons.more_horiz),
+                                  onSelected: (action) => action(),
+                                  itemBuilder: (_) => [
+                                    if (onSnooze != null)
+                                      PopupMenuItem(
+                                        value: onSnooze,
+                                        child: ListTile(leading: const Icon(Icons.snooze), title: Text(tr('Posponer', 'Snooze'))),
+                                      ),
+                                    PopupMenuItem(
+                                      value: onTrash,
+                                      child: ListTile(leading: const Icon(Icons.delete_outline), title: Text(tr('Mover a la papelera', 'Move to trash'))),
+                                    ),
+                                  ],
+                                ),
+                            ],
+                          ),
                         if (onDelete != null)
                           IconButton(
                             tooltip: trashed ? tr('Eliminar para siempre', 'Delete for good') : tr('Eliminar', 'Delete'),
@@ -345,7 +400,8 @@ class _Note extends StatelessWidget {
 }
 
 class _Meta extends StatelessWidget {
-  const _Meta({required this.icon, required this.label, required this.color, this.onTap});
+  const _Meta({required this.icon, required this.label, required this.color, this.onTap, this.oneLine = false});
+  final bool oneLine;
   final IconData icon;
   final String label;
   final Color color;
@@ -363,6 +419,8 @@ class _Meta extends StatelessWidget {
         Flexible(
           child: Text(
             label,
+            maxLines: oneLine ? 1 : null,
+            overflow: oneLine ? TextOverflow.ellipsis : null,
             style: TextStyle(fontFamily: mono, fontSize: 11, height: 1.4, color: color),
           ),
         ),

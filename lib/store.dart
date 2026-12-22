@@ -10,6 +10,9 @@ import 'models.dart';
 /// Special view id for the agenda (tasks by day), next to the group ids.
 const agendaView = '_agenda';
 
+/// Levels of subgroups below a top-level group.
+const maxDepth = 2;
+
 /// All app state. Saved to one JSON file on this device; nothing leaves it.
 class AppStore extends ChangeNotifier {
   AppStore(this.file);
@@ -26,6 +29,9 @@ class AppStore extends ChangeNotifier {
   bool showCompleted = false;
   bool showSnoozed = false;
   bool showTrash = false;
+
+  /// How long a snooze lasts unless a time is picked; 0 means until tomorrow at 9:00.
+  int snoozeHours = 0;
 
   /// Days a task stays in the trash; 0 keeps it until deleted by hand.
   int trashDays = 30;
@@ -60,6 +66,7 @@ class AppStore extends ChangeNotifier {
     groups
       ..clear()
       ..addAll(parsed);
+    _tidyParents();
     themeMode = ThemeMode.values.asNameMap()[s['themeMode']] ?? ThemeMode.dark;
     language = s['language'] as String? ?? 'system';
     openLinksOnTap = s['openLinksOnTap'] as bool? ?? true;
@@ -68,8 +75,29 @@ class AppStore extends ChangeNotifier {
     showSnoozed = s['showSnoozed'] as bool? ?? false;
     showTrash = s['showTrash'] as bool? ?? false;
     trashDays = max(0, (s['trashDays'] as num?)?.toInt() ?? 30);
+    snoozeHours = max(0, (s['snoozeHours'] as num?)?.toInt() ?? 0);
     setupDone = s['setupDone'] as bool? ?? true;
     lastView = s['lastView'] as String?;
+  }
+
+  /// A missing parent or a loop would hide a group, and too deep a one would push the sidebar off:
+  /// the first go to the top level, the last move up to the deepest level allowed.
+  void _tidyParents() {
+    for (final g in groups) {
+      final seen = {g.id};
+      for (var id = g.parent; id != null; id = groupById(id)!.parent) {
+        if (groupById(id) == null || !seen.add(id)) {
+          g.parent = null;
+          break;
+        }
+      }
+    }
+    // Parents come first in [tree], so theirs are already settled.
+    for (final (g, _) in tree()) {
+      while (path(g).length > maxDepth + 1) {
+        g.parent = groupById(g.parent)!.parent;
+      }
+    }
   }
 
   Map<String, dynamic> toJson() => {
@@ -84,6 +112,7 @@ class AppStore extends ChangeNotifier {
       'showSnoozed': showSnoozed,
       'showTrash': showTrash,
       'trashDays': trashDays,
+      'snoozeHours': snoozeHours,
       'setupDone': setupDone,
       'lastView': ?lastView,
     },
@@ -155,21 +184,48 @@ class AppStore extends ChangeNotifier {
     return null;
   }
 
-  Group addGroup(String name, String color) {
-    final g = Group(id: newId(), name: name, color: color);
+  Group addGroup(String name, String color, {String? parent}) {
+    final g = Group(id: newId(), name: name, color: color, parent: parent);
     groups.add(g);
     changed();
     return g;
   }
 
+  /// Every group under [parent] (all of them when null), each followed by its subgroups, with its depth.
+  List<(Group, int)> tree([String? parent, int depth = 0]) => [
+    for (final g in groups)
+      if (g.parent == parent) ...[(g, depth), ...tree(g.id, depth + 1)],
+  ];
+
+  /// [g] and everything inside it.
+  List<Group> subtree(Group g) => [g, for (final (child, _) in tree(g.id)) child];
+
+  /// From the top-level group down to [g].
+  List<Group> path(Group g) {
+    final parent = groupById(g.parent);
+    return [if (parent != null) ...path(parent), g];
+  }
+
+  /// Removes [g] with its subgroups.
   void removeGroup(Group g) {
-    groups.remove(g);
+    final gone = subtree(g).toSet();
+    groups.removeWhere(gone.contains);
     changed();
   }
 
-  /// [to] is the final index (as given by `onReorderItem`).
+  /// Indexes as shown by [tree]; [to] is the final one. A group stays under its parent.
   void reorderGroups(int from, int to) {
-    groups.insert(to, groups.removeAt(from));
+    final shown = [for (final (g, _) in tree()) g];
+    final g = shown.removeAt(from);
+    Group? next;
+    for (final other in shown.skip(to)) {
+      if (other.parent == g.parent) {
+        next = other;
+        break;
+      }
+    }
+    groups.remove(g);
+    groups.insert(next == null ? groups.length : groups.indexOf(next), g);
     changed();
   }
 
@@ -185,10 +241,10 @@ class AppStore extends ChangeNotifier {
     changed();
   }
 
-  /// Snoozing without a chosen time wakes the task the next morning.
-  static DateTime defaultWake([DateTime? now]) {
+  /// When a task snoozed without a chosen time comes back.
+  DateTime defaultWake([DateTime? now]) {
     final d = now ?? DateTime.now();
-    return DateTime(d.year, d.month, d.day + 1, 9);
+    return snoozeHours > 0 ? d.add(Duration(hours: snoozeHours)) : DateTime(d.year, d.month, d.day + 1, 9);
   }
 
   /// Moves [t] to section [to], or reorders it there. [at] is the final index; by default
@@ -294,19 +350,23 @@ class AppStore extends ChangeNotifier {
     return agenda().where((e) => e.$2.day!.isBefore(tomorrow)).length;
   }
 
-  /// Full backup, or just [only] (its file still imports like a backup).
+  /// Full backup, or just [only] with its subgroups (the file still imports like a backup).
   String exportJson({Group? only}) {
     final j = toJson();
     // A single group is for sharing: its deleted tasks stay here.
-    if (only != null) j['groups'] = [only.toJson()..remove('trash')];
+    if (only != null) {
+      j['groups'] = [for (final g in subtree(only)) g.toJson()..remove('trash')];
+      (j['groups'] as List<Map<String, dynamic>>).first.remove('parent');
+    }
     return const JsonEncoder.withIndent(' ').convert(j);
   }
 
   /// Readable checklist of every group (or just [only]), for notes apps.
   String exportMarkdown({Group? only}) {
     final b = StringBuffer();
-    for (final g in only == null ? groups : [only]) {
-      b.writeln('## ${g.name}\n');
+    final listed = only == null ? tree() : [(only, 0), ...tree(only.id, 1)];
+    for (final (g, depth) in listed) {
+      b.writeln('${'#' * (depth + 2)} ${g.name}\n');
       for (final t in [...g.tasks, ...g.snoozed, ...g.done]) {
         final title = t.url == null ? t.title : '[${t.title}](${t.url})';
         final day = t.day == null ? '' : ' · ${t.day!.toIso8601String().substring(0, 10)}';
@@ -337,15 +397,19 @@ class AppStore extends ChangeNotifier {
       _apply(j);
     } else {
       Map<String, dynamic> fresh(Object? t) => {...t as Map<String, dynamic>, 'id': newId()};
-      for (final g in (j['groups'] as List? ?? []).cast<Map<String, dynamic>>()) {
+      final added = (j['groups'] as List? ?? []).cast<Map<String, dynamic>>();
+      final ids = {for (final g in added) g['id']: newId()};
+      for (final g in added) {
         groups.add(
           Group.fromJson({
             ...g,
-            'id': newId(),
+            'id': ids[g['id']],
+            'parent': ids[g['parent']],
             for (final key in ['tasks', 'snoozed', 'done', 'trash']) key: (g[key] as List? ?? []).map(fresh).toList(),
           }),
         );
       }
+      _tidyParents();
     }
     changed();
     tick();
