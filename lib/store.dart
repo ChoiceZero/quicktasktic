@@ -57,6 +57,9 @@ class AppStore extends ChangeNotifier {
   void _apply(Map<String, dynamic> j) {
     final s = (j['settings'] as Map<String, dynamic>?) ?? {};
     final parsed = [for (final g in (j['groups'] as List? ?? [])) Group.fromJson(g as Map<String, dynamic>)];
+    groups
+      ..clear()
+      ..addAll(parsed);
     themeMode = ThemeMode.values.asNameMap()[s['themeMode']] ?? ThemeMode.dark;
     language = s['language'] as String? ?? 'system';
     openLinksOnTap = s['openLinksOnTap'] as bool? ?? true;
@@ -67,10 +70,6 @@ class AppStore extends ChangeNotifier {
     trashDays = max(0, (s['trashDays'] as num?)?.toInt() ?? 30);
     setupDone = s['setupDone'] as bool? ?? true;
     lastView = s['lastView'] as String?;
-    // Last, so a backup with a bad setting never replaces the groups.
-    groups
-      ..clear()
-      ..addAll(parsed);
   }
 
   Map<String, dynamic> toJson() => {
@@ -332,6 +331,7 @@ class AppStore extends ChangeNotifier {
       throw FormatException(tr('No es una copia de Quicktasktic', 'Not a Quicktasktic backup'));
     }
     if (replace) {
+      AppStore(file)._apply(j); // throws on a bad backup before anything here changes
       _apply(j);
     } else {
       Map<String, dynamic> fresh(Object? t) => {...t as Map<String, dynamic>, 'id': newId()};

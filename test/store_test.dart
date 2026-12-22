@@ -172,10 +172,10 @@ void main() {
     expect(store.groups.length, before);
   });
 
-  test('a backup that fails half way through leaves the groups alone', () {
-    final before = [for (final g in store.groups) g.name];
-    expect(() => store.importJson('{"app":"quicktasktic","settings":{"confirmDelete":"yes"},"groups":[]}'), throwsA(isA<TypeError>()));
-    expect([for (final g in store.groups) g.name], before);
+  test('a backup that fails half way through changes nothing', () {
+    final before = store.exportJson();
+    expect(() => store.importJson('{"app":"quicktasktic","settings":{"trashDays":1,"setupDone":"yes"},"groups":[]}'), throwsA(isA<TypeError>()));
+    expect(store.exportJson(), before);
   });
 
   test('import merge adds groups with fresh ids; group export holds one group', () {
