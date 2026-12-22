@@ -1,4 +1,4 @@
-# Reusable: builds signed Android APKs, Windows zip and Linux tarball, then publishes a GitHub release.
+# Reusable: builds signed Android APKs, Windows zip, Linux tarball and AppImage, then publishes a GitHub release.
 name: Build and publish
 
 on:
@@ -106,6 +106,21 @@ jobs:
           cp -r build/linux/x64/release/bundle "$d"
           cp linux/packaging/quicktasktic.desktop linux/packaging/quicktasktic.png linux/packaging/install.sh "$d/"
           mkdir dist && tar -czf "dist/$d.tar.gz" "$d"
+      - name: Package AppImage
+        run: |
+          gh=https://github.com/AppImage
+          curl -fsSLo appimagetool "$gh/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage"
+          curl -fsSLo runtime "$gh/type2-runtime/releases/download/20251108/runtime-x86_64"
+          sha256sum -c <<'SUMS'
+          ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  appimagetool
+          2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d  runtime
+          SUMS
+          chmod +x appimagetool
+          cp -r build/linux/x64/release/bundle AppDir
+          cp linux/packaging/quicktasktic.desktop linux/packaging/quicktasktic.png AppDir/
+          ln -s quicktasktic AppDir/AppRun
+          # GitHub runners have no FUSE, so the tool unpacks itself instead of mounting.
+          ARCH=x86_64 ./appimagetool --appimage-extract-and-run --runtime-file runtime AppDir "dist/quicktasktic-${{ needs.version.outputs.name }}-linux-x64.AppImage"
       - uses: actions/upload-artifact@v7
         with:
           name: linux
