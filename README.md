@@ -23,7 +23,7 @@ No accounts, no Internet access, no telemetry. Everything lives in one file on y
 - Type and press `Enter`. Paste a list, or use `Shift+Enter`, to add one task per line.
 - Paste a link, email or phone number and the card takes its colour and icon: YouTube, music, code, maps, documents, email, phone, web or plain note.
 - Attach a day or a link straight from the input bar.
-- The three dots under the edit button snooze a task or send it to the trash.
+- The three dots on a card edit, snooze or trash the task.
 
 ### Describe the work
 

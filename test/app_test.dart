@@ -8,6 +8,14 @@ import 'package:quicktasktic/models.dart' show Priority, Section, Task, dateOnly
 import 'package:quicktasktic/store.dart';
 import 'package:quicktasktic/task_card.dart';
 
+/// Edit lives in the card's three-dot menu.
+Future<void> openEditor(WidgetTester tester, Finder menu) async {
+  await tester.tap(menu);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Editar'));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   late Directory dir;
   late AppStore store;
@@ -370,7 +378,7 @@ void main() {
     await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
     final g = store.groups.first;
     final t = g.tasks.first;
-    await tester.tap(find.byTooltip('Editar').first);
+    await openEditor(tester, find.byTooltip('Más').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Posponer'));
     await tester.pumpAndSettle();
@@ -382,7 +390,7 @@ void main() {
     await tester.tap(find.text('Pospuestas'));
     await tester.pumpAndSettle();
     final card = find.ancestor(of: find.text(t.title), matching: find.byType(TaskCard));
-    await tester.tap(find.descendant(of: card, matching: find.byTooltip('Editar')));
+    await openEditor(tester, find.descendant(of: card, matching: find.byTooltip('Más')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Posponer'));
     await tester.tap(find.text('Guardar'));
@@ -402,10 +410,11 @@ void main() {
     g.snoozed.add(t);
     store.showSnoozed = true;
     await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
-    await tester.tap(
+    await openEditor(
+      tester,
       find.descendant(
         of: find.ancestor(of: find.text(t.title), matching: find.byType(TaskCard)),
-        matching: find.byTooltip('Editar'),
+        matching: find.byTooltip('Más'),
       ),
     );
     await tester.pumpAndSettle();
@@ -423,7 +432,7 @@ void main() {
     await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
     final g = store.groups.first;
     final t = g.tasks.first;
-    await tester.tap(find.byTooltip('Editar').first);
+    await openEditor(tester, find.byTooltip('Más').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Alta'));
     await tester.tap(find.text('Opcional'));
@@ -466,6 +475,13 @@ void main() {
     await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
     final g = store.groups.first;
     final a = g.tasks[0], b = g.tasks[1];
+    // One button on the right, so a one-line card stays a single row tall.
+    expect(tester.getSize(find.byType(TaskCard).first).height, lessThan(72));
+    await openEditor(tester, find.byTooltip('Más').first);
+    expect(find.widgetWithText(TextField, a.title), findsOneWidget);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+
     final before = DateTime.now();
     await tester.tap(find.byTooltip('Más').first);
     await tester.pumpAndSettle();
@@ -529,7 +545,7 @@ void main() {
     final task = store.groups.first.tasks.first;
     expect(find.byType(LinearProgressIndicator), findsNothing);
 
-    await tester.tap(find.byTooltip('Editar').first);
+    await openEditor(tester, find.byTooltip('Más').first);
     await tester.pumpAndSettle();
     // Slider spans 0-100 in 5-point steps: dragging it to the middle gives 50.
     await tester.tap(find.byType(Slider));

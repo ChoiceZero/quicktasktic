@@ -36,7 +36,7 @@ class TaskCard extends StatefulWidget {
   /// Extra line for the section it is in (wake time, days until deletion).
   final (IconData, String)? status;
 
-  /// The three-dot menu under the edit button.
+  /// Entries of the three-dot menu, after edit.
   final VoidCallback? onSnooze;
   final VoidCallback? onTrash;
 
@@ -212,33 +212,26 @@ class _TaskCardState extends State<TaskCard> {
                         else if (done)
                           IconButton(tooltip: tr('Desarchivar', 'Unarchive'), onPressed: _toggle, icon: const Icon(Icons.unarchive_outlined))
                         else
-                          Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                tooltip: tr('Editar', 'Edit'),
-                                onPressed: onEdit,
-                                visualDensity: VisualDensity.compact,
-                                icon: const Icon(Icons.edit_outlined),
-                              ),
+                          PopupMenuButton<VoidCallback>(
+                            tooltip: tr('Más', 'More'),
+                            position: PopupMenuPosition.under,
+                            icon: const Icon(Icons.more_horiz),
+                            onSelected: (action) => action(),
+                            itemBuilder: (_) => [
+                              if (onEdit != null)
+                                PopupMenuItem(
+                                  value: onEdit,
+                                  child: ListTile(leading: const Icon(Icons.edit_outlined), title: Text(tr('Editar', 'Edit'))),
+                                ),
+                              if (onSnooze != null)
+                                PopupMenuItem(
+                                  value: onSnooze,
+                                  child: ListTile(leading: const Icon(Icons.snooze), title: Text(tr('Posponer', 'Snooze'))),
+                                ),
                               if (onTrash != null)
-                                PopupMenuButton<VoidCallback>(
-                                  tooltip: tr('Más', 'More'),
-                                  position: PopupMenuPosition.under,
-                                  style: const ButtonStyle(visualDensity: VisualDensity.compact),
-                                  icon: const Icon(Icons.more_horiz),
-                                  onSelected: (action) => action(),
-                                  itemBuilder: (_) => [
-                                    if (onSnooze != null)
-                                      PopupMenuItem(
-                                        value: onSnooze,
-                                        child: ListTile(leading: const Icon(Icons.snooze), title: Text(tr('Posponer', 'Snooze'))),
-                                      ),
-                                    PopupMenuItem(
-                                      value: onTrash,
-                                      child: ListTile(leading: const Icon(Icons.delete_outline), title: Text(tr('Mover a la papelera', 'Move to trash'))),
-                                    ),
-                                  ],
+                                PopupMenuItem(
+                                  value: onTrash,
+                                  child: ListTile(leading: const Icon(Icons.delete_outline), title: Text(tr('Mover a la papelera', 'Move to trash'))),
                                 ),
                             ],
                           ),
