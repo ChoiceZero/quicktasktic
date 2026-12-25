@@ -53,6 +53,14 @@ class _TaskCardState extends State<TaskCard> {
   var _open = false;
   var _leaving = false;
 
+  /// Card actions stay compact so a title-only card is a short single row.
+  static final _compactButton = IconButton.styleFrom(
+    minimumSize: const Size(36, 36),
+    fixedSize: const Size(36, 36),
+    padding: EdgeInsets.zero,
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+  );
+
   /// Fade and shrink the card before it moves to the other list.
   Future<void> _toggle() async {
     if (_leaving) return;
@@ -111,19 +119,20 @@ class _TaskCardState extends State<TaskCard> {
               child: Column(
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 8, 8, 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                     child: Row(
                       children: [
                         if (trashed)
-                          const SizedBox(width: 8)
+                          const SizedBox(width: 4)
                         else
                           IconButton(
                             tooltip: done ? tr('Marcar como pendiente', 'Mark as pending') : tr('Completar', 'Complete'),
                             onPressed: _toggle,
+                            style: _compactButton,
                             icon: Icon(Icons.check_rounded, color: done ? brand : p.muted, size: 20),
                           ),
                         _KindIcon(kind: task.kind, accent: accent, muted: done ? p.muted : null),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -156,7 +165,7 @@ class _TaskCardState extends State<TaskCard> {
                                 ),
                               if (task.progress > 0)
                                 Padding(
-                                  padding: const EdgeInsets.only(top: 6),
+                                  padding: const EdgeInsets.only(top: 4),
                                   child: Row(
                                     children: [
                                       Expanded(
@@ -180,9 +189,9 @@ class _TaskCardState extends State<TaskCard> {
                                 ),
                               if (meta.isNotEmpty)
                                 Padding(
-                                  padding: const EdgeInsets.only(top: 4),
+                                  padding: const EdgeInsets.only(top: 2),
                                   child: Wrap(
-                                    runSpacing: 4,
+                                    runSpacing: 2,
                                     children: [
                                       // The bar travels with the text before it, so a wrapped line never starts with one.
                                       for (final (i, item) in meta.indexed)
@@ -206,16 +215,17 @@ class _TaskCardState extends State<TaskCard> {
                             ],
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 4),
                         if (trashed)
-                          IconButton(tooltip: tr('Restaurar', 'Restore'), onPressed: _toggle, icon: const Icon(Icons.restore_from_trash_outlined))
+                          IconButton(tooltip: tr('Restaurar', 'Restore'), onPressed: _toggle, style: _compactButton, icon: const Icon(Icons.restore_from_trash_outlined))
                         else if (done)
-                          IconButton(tooltip: tr('Desarchivar', 'Unarchive'), onPressed: _toggle, icon: const Icon(Icons.unarchive_outlined))
+                          IconButton(tooltip: tr('Desarchivar', 'Unarchive'), onPressed: _toggle, style: _compactButton, icon: const Icon(Icons.unarchive_outlined))
                         else
                           PopupMenuButton<VoidCallback>(
                             tooltip: tr('Más', 'More'),
                             position: PopupMenuPosition.under,
                             icon: const Icon(Icons.more_horiz),
+                            style: _compactButton,
                             onSelected: (action) => action(),
                             itemBuilder: (_) => [
                               if (onEdit != null)
@@ -239,6 +249,7 @@ class _TaskCardState extends State<TaskCard> {
                           IconButton(
                             tooltip: trashed ? tr('Eliminar para siempre', 'Delete for good') : tr('Eliminar', 'Delete'),
                             onPressed: onDelete,
+                            style: _compactButton,
                             icon: Icon(trashed ? Icons.delete_forever_outlined : Icons.close),
                           ),
                         ?dragHandle,
@@ -316,7 +327,7 @@ class _KindIcon extends StatelessWidget {
   Widget build(BuildContext context) => Tooltip(
     message: kindLabel(kind),
     child: SizedBox(
-      width: 32,
+      width: 28,
       child: Center(
         child: switch (kind) {
           LinkKind.youtube => Container(

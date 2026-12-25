@@ -179,6 +179,12 @@ void main() {
 
     await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
 
+    // The typed line sits centered in the bar, not pushed to its top edge.
+    final field = find.widgetWithText(TextField, 'Añadir tarea o pegar un enlace');
+    final bar = tester.getRect(find.byKey(const ValueKey('add-bar')));
+    final editable = tester.getRect(find.descendant(of: field, matching: find.byType(EditableText)));
+    expect((editable.center.dy - bar.center.dy).abs(), lessThan(1.0));
+
     // Settings opens the full editor with the typed task, and Add creates it with them.
     await tester.enterText(find.widgetWithText(TextField, 'Añadir tarea o pegar un enlace'), 'Cena https://example.com/menu');
     await tester.tap(find.byTooltip('Ajustes de la nueva tarea'));
@@ -472,6 +478,25 @@ void main() {
     expect(find.text('Sin prioridad'), findsOneWidget);
   });
 
+  testWidgets('title-only cards stay compact; cards with details grow as needed', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final g = store.groups.first;
+    g.tasks.insertAll(0, [
+      Task.create(title: 'Corta'),
+      Task.create(title: 'Con día', day: DateTime.now()),
+    ]);
+    await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
+
+    final simple = find.ancestor(of: find.text('Corta'), matching: find.byType(TaskCard));
+    final detailed = find.ancestor(of: find.text('Con día'), matching: find.byType(TaskCard));
+    final simpleHeight = tester.getSize(simple).height;
+    expect(simpleHeight, lessThan(50));
+    expect(tester.getSize(detailed).height, greaterThan(simpleHeight));
+  });
+
   testWidgets('the three-dot menu snoozes for the set time or trashes', (tester) async {
     tester.view.physicalSize = const Size(1200, 1600);
     tester.view.devicePixelRatio = 1;
@@ -481,8 +506,8 @@ void main() {
     await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
     final g = store.groups.first;
     final a = g.tasks[0], b = g.tasks[1];
-    // One button on the right, so a one-line card stays a single row tall.
-    expect(tester.getSize(find.byType(TaskCard).first).height, lessThan(72));
+    // Compact actions and padding keep cards short.
+    expect(tester.getSize(find.byType(TaskCard).first).height, lessThan(54));
     await openEditor(tester, find.byTooltip('Más').first);
     expect(find.widgetWithText(TextField, a.title), findsOneWidget);
     await tester.tapAt(const Offset(5, 5));

@@ -651,6 +651,7 @@ class _HomePageState extends State<HomePage> {
   Widget _addBar(Group g) {
     final p = context.palette;
     return Container(
+      key: const ValueKey('add-bar'),
       constraints: const BoxConstraints(minHeight: 44),
       padding: const EdgeInsets.symmetric(horizontal: 4),
       decoration: p.cardDecoration(radius: 10),
@@ -761,11 +762,11 @@ class _HomePageState extends State<HomePage> {
     );
 
     if (!draggable) {
-      return Padding(key: ValueKey(t.id), padding: const EdgeInsets.only(bottom: 8), child: swipe(card()));
+      return Padding(key: ValueKey(t.id), padding: const EdgeInsets.only(bottom: 6), child: swipe(card()));
     }
     return Padding(
       key: ValueKey(t.id),
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: 6),
       child: LayoutBuilder(
         builder: (itemContext, box) {
           // Solid, so completed and trashed cards stay readable; slightly see-through to show the target.
@@ -791,8 +792,8 @@ class _HomePageState extends State<HomePage> {
                   child: MouseRegion(
                     cursor: SystemMouseCursors.grab,
                     child: Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: Icon(Icons.drag_indicator, color: p.muted),
+                      padding: const EdgeInsets.all(6),
+                      child: Icon(Icons.drag_indicator, size: 20, color: p.muted),
                     ),
                   ),
                 );
