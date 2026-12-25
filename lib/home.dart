@@ -34,10 +34,6 @@ class _HomePageState extends State<HomePage> {
   final _searchFocus = FocusNode();
   bool _sidebarOpen = true;
 
-  /// Set with the bar's date and link buttons; applied to the next tasks added, then cleared.
-  DateTime? _day;
-  String? _link;
-
   /// The task being dragged between sections; empty sections show up as targets meanwhile.
   Task? _drag;
   final _scroll = ScrollController();
@@ -162,11 +158,6 @@ class _HomePageState extends State<HomePage> {
   void _quickAdd(Group g) {
     final tasks = Task.fromLines(_input.text);
     if (tasks.isEmpty) return;
-    for (final t in tasks) {
-      t.day ??= _day;
-      t.url ??= normalizeUrl(_link);
-    }
-    setState(() => _day = _link = null);
     store.addTasks(g, tasks);
     if (tasks.length > 1) _snack(tr('${tasks.length} tareas añadidas', '${tasks.length} tasks added'));
     _warnHidden(tasks);
@@ -174,19 +165,16 @@ class _HomePageState extends State<HomePage> {
     _inputFocus.requestFocus();
   }
 
-  Future<void> _addDetailed(Group g) async {
+  Future<void> _addWithSettings(Group g) async {
     // The first line is the title; any further lines become the note.
     final lines = _input.text.trim().split(RegExp(r'\r?\n'));
     final t = lines.first.isEmpty ? Task.create(title: '') : Task.fromInput(lines.first);
     if (lines.length > 1) t.note = lines.skip(1).join('\n').trim();
-    t.day ??= _day;
-    t.url ??= normalizeUrl(_link);
     if (await editTask(context, t, defaultWake: store.defaultWake, isNew: true)) {
       store.addTask(g, t);
       store.tick();
       _warnHidden([t]);
       _input.clear();
-      setState(() => _day = _link = null);
     }
   }
 
@@ -258,17 +246,6 @@ class _HomePageState extends State<HomePage> {
       store.changed();
     }
     store.tick();
-  }
-
-  Future<void> _pickDay() async {
-    final now = DateTime.now();
-    final d = await showDatePicker(context: context, initialDate: _day ?? now, firstDate: DateTime(now.year - 5), lastDate: DateTime(now.year + 10));
-    if (d != null) setState(() => _day = d);
-  }
-
-  Future<void> _pickLink() async {
-    final v = await askLink(context, _link);
-    if (v != null) setState(() => _link = v.isEmpty ? null : v);
   }
 
   Future<void> _openPlace(Task t) async {
@@ -673,17 +650,12 @@ class _HomePageState extends State<HomePage> {
 
   Widget _addBar(Group g) {
     final p = context.palette;
-    final chips = [
-      if (_day != null) (Icons.event_outlined, dayLabel(_day!), () => setState(() => _day = null)),
-      if (_link != null) (Icons.link, prettyUrl(normalizeUrl(_link)!), () => setState(() => _link = null)),
-    ];
-    final bar = Container(
+    return Container(
       constraints: const BoxConstraints(minHeight: 44),
       padding: const EdgeInsets.symmetric(horizontal: 4),
       decoration: p.cardDecoration(radius: 10),
       child: Row(
         children: [
-          IconButton(tooltip: tr('Nueva tarea con detalles', 'New task with details'), onPressed: () => _addDetailed(g), icon: const Icon(Icons.add)),
           Expanded(
             // Enter adds; Shift+Enter (or the soft keyboard's Enter) starts a new line,
             // and every line becomes its own task.
@@ -700,7 +672,8 @@ class _HomePageState extends State<HomePage> {
                 keyboardType: TextInputType.multiline,
                 minLines: 1,
                 maxLines: 5,
-                style: const TextStyle(fontSize: 14),
+                textAlignVertical: TextAlignVertical.center,
+                style: const TextStyle(fontSize: 14, height: 1.4),
                 decoration: InputDecoration(
                   hintText: tr('Añadir tarea o pegar un enlace', 'Add a task or paste a link'),
                   filled: false,
@@ -708,19 +681,15 @@ class _HomePageState extends State<HomePage> {
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
                   isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 ),
               ),
             ),
           ),
           IconButton(
-            tooltip: tr('Asignar a un día', 'Assign to a day'),
-            onPressed: _pickDay,
-            icon: Icon(Icons.event_outlined, color: _day == null ? null : brand),
-          ),
-          IconButton(
-            tooltip: tr('Añadir enlace', 'Add link'),
-            onPressed: _pickLink,
-            icon: Icon(Icons.link, color: _link == null ? null : brand),
+            tooltip: tr('Ajustes de la nueva tarea', 'New task settings'),
+            onPressed: () => _addWithSettings(g),
+            icon: const Icon(Icons.tune),
           ),
           ListenableBuilder(
             listenable: _input,
@@ -736,29 +705,6 @@ class _HomePageState extends State<HomePage> {
           ),
         ],
       ),
-    );
-    if (chips.isEmpty) return bar;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        bar,
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              for (final (icon, label, clear) in chips)
-                InputChip(
-                  avatar: Icon(icon, size: 16, color: brand),
-                  label: Text(label),
-                  onDeleted: clear,
-                  visualDensity: VisualDensity.compact,
-                ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 

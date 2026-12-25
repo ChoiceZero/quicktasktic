@@ -172,31 +172,37 @@ void main() {
     expect(find.text('Te damos la bienvenida a Quicktasktic'), findsNothing);
   });
 
-  testWidgets('bar link and date buttons attach to the new task; place shows on the card', (tester) async {
+  testWidgets('the input adds directly; the settings button opens the new task dialog', (tester) async {
     tester.view.physicalSize = const Size(1200, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
-    await tester.tap(find.byTooltip('Añadir enlace'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, 'Enlace, email o teléfono'), 'example.com/menu');
-    await tester.tap(find.text('Aceptar'));
-    await tester.pumpAndSettle();
-    expect(find.widgetWithText(InputChip, 'example.com/menu'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Asignar a un día'));
+    // Settings opens the full editor with the typed task, and Add creates it with them.
+    await tester.enterText(find.widgetWithText(TextField, 'Añadir tarea o pegar un enlace'), 'Cena https://example.com/menu');
+    await tester.tap(find.byTooltip('Ajustes de la nueva tarea'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nueva tarea'), findsOneWidget);
+    await tester.tap(find.text('Asignar a un día'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('ACEPTAR'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(InputChip, 'Hoy'), findsOneWidget);
-
-    await tester.enterText(find.widgetWithText(TextField, 'Añadir tarea o pegar un enlace'), 'Cena');
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.tap(find.text('Añadir'));
     await tester.pumpAndSettle();
+
     final t = store.groups.first.tasks.first;
     expect((t.title, t.url, t.day), ('Cena', 'https://example.com/menu', dateOnly(DateTime.now())));
-    expect(find.byType(InputChip), findsNothing); // attachments are one-shot
+    expect(find.byType(InputChip), findsNothing);
+    expect(find.byType(AlertDialog), findsNothing);
+
+    // Enter and the add button just add the task, with no dialog in between.
+    await tester.enterText(find.widgetWithText(TextField, 'Añadir tarea o pegar un enlace'), 'Directa');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Añadir'));
+    await tester.pump();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(store.groups.first.tasks.first.title, 'Directa');
 
     t.place = 'Calle Mayor 3';
     store.changed();
