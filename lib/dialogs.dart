@@ -90,31 +90,6 @@ Future<(String, String)?> editGroup(BuildContext context, {Group? group, Group? 
   );
 }
 
-/// Asks for a link, email or phone. Returns the text (empty clears), or null when cancelled.
-Future<String?> askLink(BuildContext context, String? current) {
-  final c = TextEditingController(text: current);
-  return showDialog<String>(
-    context: context,
-    builder: (d) => AlertDialog(
-      title: Text(tr('Enlace', 'Link')),
-      content: SizedBox(
-        width: 360,
-        child: TextField(
-          controller: c,
-          autofocus: true,
-          keyboardType: TextInputType.url,
-          decoration: InputDecoration(labelText: tr('Enlace, email o teléfono', 'Link, email or phone'), prefixIcon: const Icon(Icons.link, size: 18)),
-          onSubmitted: (v) => Navigator.pop(d, v.trim()),
-        ),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Cancelar', 'Cancel'))),
-        FilledButton(onPressed: () => Navigator.pop(d, c.text.trim()), child: Text(tr('Aceptar', 'OK'))),
-      ],
-    ),
-  );
-}
-
 /// Full task editor. Edits [task] in place; returns true when saved.
 Future<bool> editTask(BuildContext context, Task task, {required DateTime Function() defaultWake, bool isNew = false}) async {
   final saved = await showDialog<bool>(
