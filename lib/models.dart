@@ -5,8 +5,13 @@ import 'l10n.dart';
 /// What a card holds, detected from its link: each kind gets its own icon and colour.
 enum LinkKind { none, youtube, music, github, maps, doc, mail, phone, web }
 
-final _urlRe = RegExp(r'(https?://|www\.|mailto:|tel:)[^\s]+|[\w.+-]+@[\w-]+\.[\w.]+', caseSensitive: false);
-final _emailRe = RegExp(r'^[\w.+-]+@[\w-]+\.[\w.]+$');
+// Punctuation closing the sentence is not part of the link; balanced brackets, as in "/Foo_(bar)", are.
+final _urlRe = RegExp(
+  r'''\b(https?://|www\.|mailto:|tel:)(\([^\s()]*\)|[^\s()])*(\([^\s()]*\)|[^\s().,;:!?'"»”\]])|[\w.+-]+@[\w-]+(\.[\w-]+)+''',
+  caseSensitive: false,
+);
+final _emailRe = RegExp(r'^[\w.+-]+@[\w-]+(\.[\w-]+)+$');
+final _phoneRe = RegExp(r'^\+?[\d\s().-]{6,}$');
 final _rand = Random();
 
 String newId() => '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${_rand.nextInt(1 << 32).toRadixString(36)}';
@@ -17,7 +22,7 @@ String? normalizeUrl(String? raw) {
   if (url.isEmpty) return null;
   if (RegExp(r'^([a-z][a-z0-9+.-]*://|mailto:|tel:)', caseSensitive: false).hasMatch(url)) return url;
   if (_emailRe.hasMatch(url)) return 'mailto:$url';
-  if (RegExp(r'^\+?[\d\s().-]{6,}$').hasMatch(url)) return 'tel:${url.replaceAll(RegExp(r'[^\d+]'), '')}';
+  if (_phoneRe.hasMatch(url)) return 'tel:${url.replaceAll(RegExp(r'[^\d+]'), '')}';
   return 'https://$url';
 }
 
@@ -53,6 +58,9 @@ String prettyUrl(String url) {
   final path = u.path == '/' ? '' : u.path;
   return '$host$path';
 }
+
+/// The link as people write it: no `mailto:` or `tel:` in front.
+String shownUrl(String url) => url.replaceFirst(RegExp(r'^(mailto|tel):', caseSensitive: false), '');
 
 /// Links, emails and phones inside free text, for highlighting.
 Iterable<RegExpMatch> linkMatches(String text) => _urlRe.allMatches(text);
@@ -138,9 +146,14 @@ class Task {
   factory Task.fromInput(String input) {
     final text = input.trim();
     final m = _urlRe.firstMatch(text);
-    if (m == null) return Task.create(title: text);
+    if (m == null) {
+      // 9 to 15 digits: long enough not to be a date, short enough to be a real number.
+      final digits = text.replaceAll(RegExp(r'\D'), '').length;
+      return Task.create(title: text, url: _phoneRe.hasMatch(text) && digits >= 9 && digits <= 15 ? text : null);
+    }
     final url = normalizeUrl(m.group(0))!;
-    final title = (text.substring(0, m.start) + text.substring(m.end)).trim();
+    final after = text.substring(m.end).replaceFirst(RegExp(r'^[.,;:!?]+(?=\s|$)'), '');
+    final title = '${text.substring(0, m.start)} $after'.replaceAll(RegExp(r'\(\s*\)'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
     return Task.create(title: title.isEmpty ? prettyUrl(url) : title, url: url);
   }
 
@@ -301,8 +314,9 @@ String monthYear(DateTime d) => '${_monthsFull[lang]![d.month - 1]} ${d.year}';
 
 /// "Hoy", "Mañana", "Ayer", or "lunes 21 dic" / "Monday, Dec 21" (year added when not this year).
 String dayLabel(DateTime day, {DateTime? now}) {
-  final today = dateOnly(now ?? DateTime.now());
-  final diff = dateOnly(day).difference(today).inDays;
+  final today = now ?? DateTime.now();
+  // In UTC every day has 24 hours; the local day the clocks go forward has 23.
+  final diff = DateTime.utc(day.year, day.month, day.day).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
   if (diff == 0) return tr('Hoy', 'Today');
   if (diff == 1) return tr('Mañana', 'Tomorrow');
   if (diff == -1) return tr('Ayer', 'Yesterday');

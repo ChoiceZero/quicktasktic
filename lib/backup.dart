@@ -35,7 +35,7 @@ Future<void> exportData(BuildContext context, AppStore store, {Group? only}) asy
   );
   if (markdown == null) return;
   final date = DateTime.now().toIso8601String().substring(0, 10);
-  final slug = only == null ? 'quicktasktic' : 'quicktasktic-${only.name.toLowerCase().replaceAll(RegExp(r'[^\w]+'), '-')}';
+  final slug = only == null ? 'quicktasktic' : 'quicktasktic-${only.name.toLowerCase().replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), '-')}';
   try {
     final uri = await FilePicker.saveFile(
       dialogTitle: tr('Guardar', 'Save'),

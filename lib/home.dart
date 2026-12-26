@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:ffi' show Abi;
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -59,6 +60,8 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     _clock = Timer.periodic(const Duration(seconds: 30), (_) => _refresh());
     _lifecycle = AppLifecycleListener(onResume: _refresh);
+    store.problem.addListener(_warnProblem);
+    if (store.problem.value != null) WidgetsBinding.instance.addPostFrameCallback((_) => _warnProblem());
     // Fresh install: show the setup page once, over the seeded sample data.
     if (!store.setupDone) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -71,6 +74,23 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  void _warnProblem() {
+    final problem = store.problem.value;
+    if (problem == null || !mounted) return;
+    final path = store.file.path;
+    _snack(switch (problem) {
+      StoreProblem.unreadable => tr(
+        'No se pudieron leer tus datos y la lista empieza vacía. El archivo anterior se conserva en ${store.file.parent.path}',
+        'Your data could not be read, so the list starts empty. The previous file is kept in ${store.file.parent.path}',
+      ),
+      StoreProblem.unsaved => tr(
+        'No se pudieron guardar los cambios. Comprueba el espacio libre y los permisos de $path',
+        'Your changes could not be saved. Check the free space and the permissions of $path',
+      ),
+    }, sticky: true);
+    if (problem == StoreProblem.unreadable) store.problem.value = null; // said once
+  }
+
   /// Rebuilds even when nothing is due: "Tomorrow" and the trash countdown age on their own.
   void _refresh() {
     store.tick();
@@ -79,6 +99,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
+    store.problem.removeListener(_warnProblem);
     _clock.cancel();
     _lifecycle.dispose();
     _scroll.dispose();
@@ -97,7 +118,8 @@ class _HomePageState extends State<HomePage> {
     if (_scaffold.currentState?.isDrawerOpen ?? false) Navigator.pop(context);
   }
 
-  void _snack(String text, {VoidCallback? undo}) {
+  /// [sticky] stays until closed by hand.
+  void _snack(String text, {VoidCallback? undo, bool sticky = false}) {
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(
@@ -105,6 +127,10 @@ class _HomePageState extends State<HomePage> {
           content: Text(text),
           // Keep it inside the content area on desktop so it never covers the sidebar.
           width: MediaQuery.sizeOf(context).width >= 760 ? 460 : null,
+          // Without this a notice with an action never leaves on its own.
+          persist: sticky,
+          showCloseIcon: sticky,
+          duration: Duration(seconds: undo == null ? 4 : 8),
           action: undo == null ? null : SnackBarAction(label: tr('Deshacer', 'Undo'), onPressed: undo),
         ),
       );
@@ -141,10 +167,10 @@ class _HomePageState extends State<HomePage> {
       context,
       tr('Eliminar «${g.name}»', 'Delete "${g.name}"'),
       subs == 0
-          ? tr('Se eliminarán también sus $n tareas. No se puede deshacer.', 'Its $n tasks will be deleted too. This cannot be undone.')
+          ? tr('Se eliminarán también sus tareas ($n). No se puede deshacer.', 'Its tasks ($n) will be deleted too. This cannot be undone.')
           : tr(
-              'Se eliminarán también sus subgrupos ($subs) y $n tareas. No se puede deshacer.',
-              'Its subgroups ($subs) and $n tasks will be deleted too. This cannot be undone.',
+              'Se eliminarán también sus subgrupos ($subs) y tareas ($n). No se puede deshacer.',
+              'Its subgroups ($subs) and tasks ($n) will be deleted too. This cannot be undone.',
             ),
     )) {
       return;
@@ -258,11 +284,12 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _tap(Task t) async {
     if (t.url == null || !store.openLinksOnTap) {
-      await Clipboard.setData(ClipboardData(text: t.url ?? t.title));
+      await Clipboard.setData(ClipboardData(text: t.url == null ? t.title : shownUrl(t.url!)));
       if (mounted) _snack(tr('Copiado', 'Copied'));
       return;
     }
-    final ok = await launchUrl(Uri.parse(t.url!), mode: LaunchMode.externalApplication).catchError((_) => false);
+    final uri = Uri.tryParse(t.url!);
+    final ok = uri != null && await launchUrl(uri, mode: LaunchMode.externalApplication).catchError((_) => false);
     if (!ok && mounted) _snack(tr('No se pudo abrir el enlace', 'Could not open the link'));
   }
 
@@ -327,6 +354,10 @@ class _HomePageState extends State<HomePage> {
                 }),
                 icon: Icon(Icons.filter_list, color: _filtering ? brand : null),
               );
+        // The search field may be out of sight (drawer or hidden sidebar): this is the way out.
+        final clear = query.isEmpty || (wide && _sidebarOpen)
+            ? null
+            : IconButton(tooltip: tr('Limpiar búsqueda', 'Clear search'), onPressed: _search.clear, icon: const Icon(Icons.close));
         final body = query.isNotEmpty
             ? _results(query, wide)
             : store.groups.isEmpty
@@ -360,63 +391,60 @@ class _HomePageState extends State<HomePage> {
                   ),
                 Expanded(
                   child: SafeArea(
-                    child: Align(
-                      alignment: Alignment.topLeft,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 1080),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SizedBox(
-                              height: 56,
-                              child: Padding(
-                                padding: EdgeInsets.only(left: _sidebarOpen ? 28 : 12, right: 20),
-                                child: Row(
-                                  children: [
-                                    if (!_sidebarOpen) ...[
-                                      IconButton(
-                                        tooltip: tr('Mostrar barra lateral', 'Show sidebar'),
-                                        onPressed: () => setState(() => _sidebarOpen = true),
-                                        icon: const Icon(Icons.view_sidebar_outlined),
-                                      ),
-                                      const SizedBox(width: 8),
-                                    ],
-                                    Icon(crumbIcon, size: 16, color: p.secondary),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Align(
-                                        alignment: Alignment.centerLeft,
-                                        child: group != null ? _crumbs(group) : Text(crumb, style: TextStyle(fontSize: 13, color: p.secondary)),
-                                      ),
-                                    ),
-                                    ?subgroup,
-                                    ?filter,
-                                    ?menu,
-                                  ],
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          height: 56,
+                          child: Padding(
+                            padding: EdgeInsets.only(left: _sidebarOpen ? 32 : 12, right: _pad(wide).right - 12),
+                            child: Row(
+                              children: [
+                                if (!_sidebarOpen) ...[
+                                  IconButton(
+                                    tooltip: tr('Mostrar barra lateral', 'Show sidebar'),
+                                    onPressed: () => setState(() => _sidebarOpen = true),
+                                    icon: const Icon(Icons.view_sidebar_outlined),
+                                  ),
+                                  const SizedBox(width: 8),
+                                ],
+                                Icon(crumbIcon, size: 16, color: p.secondary),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: group != null ? _crumbs(group) : Text(crumb, style: TextStyle(fontSize: 13, color: p.secondary)),
+                                  ),
                                 ),
-                              ),
+                                ?clear,
+                                ?subgroup,
+                                ?filter,
+                                ?menu,
+                              ],
                             ),
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(32, 4, 32, 0),
-                              child: Text.rich(
-                                TextSpan(
-                                  children: [
-                                    TextSpan(text: title),
-                                    TextSpan(
-                                      text: '  $aside',
-                                      style: TextStyle(color: p.muted, fontFeatures: tabular),
-                                    ),
-                                  ],
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 32, height: 1.2, letterSpacing: -0.6),
-                              ),
-                            ),
-                            Expanded(child: content),
-                          ],
+                          ),
                         ),
-                      ),
+                        Padding(
+                          padding: _pad(wide).copyWith(top: 4),
+                          child: Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(text: title),
+                                TextSpan(
+                                  text: '  $aside',
+                                  style: TextStyle(color: p.muted, fontFeatures: tabular),
+                                ),
+                              ],
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 32, height: 1.2, letterSpacing: -0.6),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        const Divider(),
+                        Expanded(child: content),
+                      ],
                     ),
                   ),
                 ),
@@ -438,7 +466,7 @@ class _HomePageState extends State<HomePage> {
                   ],
                 ),
               ),
-              actions: [?subgroup, ?filter, ?menu, const SizedBox(width: 4)],
+              actions: [?clear, ?subgroup, ?filter, ?menu, const SizedBox(width: 4)],
             ),
             drawer: Drawer(width: 300, child: sidebar),
             body: content,
@@ -449,7 +477,8 @@ class _HomePageState extends State<HomePage> {
             const SingleActivator(LogicalKeyboardKey.keyK, control: true): _focusSearch,
             const SingleActivator(LogicalKeyboardKey.keyK, meta: true): _focusSearch,
           },
-          child: Focus(autofocus: true, child: page),
+          // A scope, so that focus falls back here, below the shortcuts, when a field loses it.
+          child: FocusScope(autofocus: true, child: page),
         );
       },
     );
@@ -517,7 +546,12 @@ class _HomePageState extends State<HomePage> {
     ],
   );
 
-  EdgeInsets _pad(bool wide) => EdgeInsets.symmetric(horizontal: wide ? 32 : 16);
+  /// Limits the content to a readable width with padding, so the list and its scrollbar still reach the window's edge.
+  EdgeInsets _pad(bool wide) {
+    if (!wide) return const EdgeInsets.symmetric(horizontal: 16);
+    final pane = MediaQuery.sizeOf(context).width - (_sidebarOpen ? 256 : 0);
+    return EdgeInsets.only(left: 32, right: max(32, pane - 1048));
+  }
 
   Widget _filterBar(bool wide) => Padding(
     padding: _pad(wide).copyWith(top: 12),
@@ -600,8 +634,8 @@ class _HomePageState extends State<HomePage> {
         controller: _scroll,
         slivers: [
           SliverPadding(
-            padding: _pad(wide).copyWith(top: wide ? 24 : 12, bottom: 16),
-            sliver: SliverToBoxAdapter(child: _addBar(g)),
+            padding: _pad(wide).copyWith(top: wide ? 16 : 12, bottom: 16),
+            sliver: SliverToBoxAdapter(child: _addBar(g, wide)),
           ),
           SliverPadding(
             padding: _pad(wide),
@@ -648,7 +682,7 @@ class _HomePageState extends State<HomePage> {
     if (mounted) setState(() => _drag = null);
   }
 
-  Widget _addBar(Group g) {
+  Widget _addBar(Group g, bool wide) {
     final p = context.palette;
     return Container(
       key: const ValueKey('add-bar'),
@@ -687,15 +721,17 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
           ),
-          IconButton(
-            tooltip: tr('Ajustes de la nueva tarea', 'New task settings'),
-            onPressed: () => _addWithSettings(g),
-            icon: const Icon(Icons.tune),
-          ),
+          IconButton(tooltip: tr('Ajustes de la nueva tarea', 'New task settings'), onPressed: () => _addWithSettings(g), icon: const Icon(Icons.tune)),
           ListenableBuilder(
             listenable: _input,
             builder: (_, _) => _input.text.isEmpty
-                ? Padding(padding: const EdgeInsets.only(right: 8), child: Keycap('↵'))
+                // On a phone Enter starts a new line, so the hint would lie.
+                ? (wide
+                      ? Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Icon(Icons.keyboard_return, size: 16, color: p.muted),
+                        )
+                      : const SizedBox.shrink())
                 : Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -865,7 +901,7 @@ class _HomePageState extends State<HomePage> {
       children.add(_taskItem(g, t, wide, showGroup: true));
     }
     return ListView(
-      padding: _pad(wide).copyWith(top: wide ? 24 : 12, bottom: 48),
+      padding: _pad(wide).copyWith(top: wide ? 16 : 12, bottom: 48),
       children: children.isEmpty ? [_noMatch()] : children,
     );
   }
@@ -886,7 +922,7 @@ class _HomePageState extends State<HomePage> {
         if (_shown(t)) _taskItem(g, t, wide, showGroup: true),
     ];
     return ListView(
-      padding: _pad(wide).copyWith(top: wide ? 24 : 12, bottom: 48),
+      padding: _pad(wide).copyWith(top: wide ? 16 : 12, bottom: 48),
       children: cards.isEmpty ? [_noMatch()] : cards,
     );
   }
@@ -1113,6 +1149,11 @@ class _Sidebar extends StatelessWidget {
                   controller: search,
                   focusNode: searchFocus,
                   style: const TextStyle(fontSize: 13),
+                  // Several lines only in name (see below): Enter searches instead of breaking the line.
+                  keyboardType: TextInputType.text,
+                  textInputAction: TextInputAction.search,
+                  // The drawer covers the results.
+                  onSubmitted: dense ? null : (_) => Navigator.pop(context),
                   // Fill the fixed-height box instead of shrinking to the text.
                   expands: true,
                   maxLines: null,
@@ -1143,7 +1184,7 @@ class _Sidebar extends StatelessWidget {
                 header: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _label(context, tr('Navegación', 'Navigation')),
+                    const SizedBox(height: 16),
                     _NavTile(
                       leading: const Icon(Icons.calendar_today_outlined, size: 16),
                       label: tr('Agenda', 'Agenda'),

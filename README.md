@@ -30,7 +30,7 @@ No accounts, no Internet access, no telemetry. Everything lives in one file on y
 - Notes with highlighted links; long ones fold to two lines.
 - A location that opens in the map.
 - Progress from 0 to 100%.
-- Priority (low, mid, high) as a tag in the card's corner, and an *optional* mark.
+- Priority (low, mid, high) as a tag beside the title, and an *optional* mark.
 
 ### Stay organised
 

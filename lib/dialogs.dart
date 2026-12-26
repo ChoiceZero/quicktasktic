@@ -22,13 +22,14 @@ Future<bool> confirm(BuildContext context, String title, String body, {String? a
 Future<(String, String)?> editGroup(BuildContext context, {Group? group, Group? parent}) {
   final name = TextEditingController(text: group?.name);
   var color = group?.color ?? parent?.color ?? 'blue';
+  var missing = false;
   return showDialog<(String, String)>(
     context: context,
     builder: (c) => StatefulBuilder(
       builder: (c, setState) {
         final p = c.palette;
         void submit() {
-          if (name.text.trim().isEmpty) return;
+          if (name.text.trim().isEmpty) return setState(() => missing = true);
           Navigator.pop(c, (name.text.trim(), color));
         }
 
@@ -49,7 +50,12 @@ Future<(String, String)?> editGroup(BuildContext context, {Group? group, Group? 
                 TextField(
                   controller: name,
                   autofocus: true,
-                  decoration: InputDecoration(labelText: tr('Nombre', 'Name'), hintText: tr('Cumpleaños', 'Birthday')),
+                  decoration: InputDecoration(
+                    labelText: tr('Nombre', 'Name'),
+                    hintText: tr('Cumpleaños', 'Birthday'),
+                    errorText: missing ? tr('Escribe un nombre', 'Enter a name') : null,
+                  ),
+                  onChanged: (_) => setState(() => missing = false),
                   onSubmitted: (_) => submit(),
                 ),
                 const SizedBox(height: 20),
@@ -124,11 +130,14 @@ class _TaskEditorState extends State<_TaskEditor> {
   /// Untouched snooze controls are not written back: the task may have woken meanwhile.
   var snoozeEdited = false;
 
+  /// Tried to save with neither a title nor a link.
+  var missing = false;
+
   void _save() {
     final link = normalizeUrl(url.text);
     var t = title.text.trim();
     if (t.isEmpty && link != null) t = prettyUrl(link);
-    if (t.isEmpty) return;
+    if (t.isEmpty) return setState(() => missing = true);
     widget.task
       ..title = t
       ..url = link
@@ -187,7 +196,11 @@ class _TaskEditorState extends State<_TaskEditor> {
               TextField(
                 controller: title,
                 autofocus: true,
-                decoration: InputDecoration(labelText: tr('Título', 'Title')),
+                decoration: InputDecoration(
+                  labelText: tr('Título', 'Title'),
+                  errorText: missing ? tr('Escribe un título o un enlace', 'Enter a title or a link') : null,
+                ),
+                onChanged: (_) => setState(() => missing = false),
                 onSubmitted: (_) => _save(),
               ),
               const SizedBox(height: 12),

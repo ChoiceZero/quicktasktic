@@ -29,14 +29,69 @@ class SettingsPage extends StatelessWidget {
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Datos borrados', 'Data deleted'))));
   }
 
+  /// A shorter time can empty part of the trash on the spot, so that asks first.
+  Future<void> _setTrashDays(BuildContext context, int days) async {
+    final limit = DateTime.now().subtract(Duration(days: days));
+    final n = days == 0 ? 0 : store.groups.expand((g) => g.trash).where((t) => t.deletedAt?.isBefore(limit) ?? false).length;
+    if (n > 0 &&
+        !await confirm(
+          context,
+          tr('Vaciar la papelera', 'Empty the trash'),
+          tr(
+            'Las tareas que ya llevan más tiempo en la papelera ($n) se borrarán ahora. No se puede deshacer.',
+            'Tasks already in the trash for longer ($n) will be deleted now. This cannot be undone.',
+          ),
+        )) {
+      return;
+    }
+    store.trashDays = days;
+    store.changed();
+    store.tick();
+  }
+
+  Widget _choice({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required int value,
+    required Set<int> options,
+    required String Function(int) label,
+    required ValueChanged<int> onChanged,
+  }) => ListTile(
+    leading: Icon(icon),
+    title: Text(title),
+    subtitle: Text(subtitle),
+    // A fixed width: with large text the longest option would leave no room for the title.
+    trailing: SizedBox(
+      width: 132,
+      child: Builder(
+        builder: (context) => DropdownButton<int>(
+          value: value,
+          isExpanded: true,
+          underline: const SizedBox.shrink(),
+          style: Theme.of(context).textTheme.bodyMedium,
+          items: [
+            for (final n in options)
+              DropdownMenuItem(
+                value: n,
+                child: Text(label(n), maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+          ],
+          onChanged: (n) => onChanged(n!),
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return Scaffold(
-      appBar: AppBar(title: Text(tr('Configuración', 'Settings'))),
-      body: ListenableBuilder(
-        listenable: store,
-        builder: (context, _) => Center(
+    // Around the whole page: the title changes with the language too.
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) => Scaffold(
+        appBar: AppBar(title: Text(tr('Configuración', 'Settings'))),
+        body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
             child: ListView(
@@ -48,56 +103,36 @@ class SettingsPage extends StatelessWidget {
                 SettingsCard(
                   children: [
                     openLinksTile(store),
-                    ListTile(
-                      leading: const Icon(Icons.snooze),
-                      title: Text(tr('Posponer durante', 'Snooze for')),
-                      subtitle: Text(tr('Tiempo por defecto al posponer una tarea', 'Default time when snoozing a task')),
-                      trailing: DropdownButton<int>(
-                        value: store.snoozeHours,
-                        underline: const SizedBox.shrink(),
-                        items: [
-                          for (final n in {1, 3, 0, 72, 168, store.snoozeHours})
-                            DropdownMenuItem(
-                              value: n,
-                              child: Text(switch (n) {
-                                0 => tr('Hasta mañana', 'Until tomorrow'),
-                                1 => tr('1 hora', '1 hour'),
-                                72 => tr('3 días', '3 days'),
-                                168 => tr('1 semana', '1 week'),
-                                _ => tr('$n horas', '$n hours'),
-                              }),
-                            ),
-                        ],
-                        onChanged: (v) {
-                          store.snoozeHours = v!;
-                          store.changed();
-                        },
-                      ),
+                    _choice(
+                      icon: Icons.snooze,
+                      title: tr('Posponer durante', 'Snooze for'),
+                      subtitle: tr('Tiempo por defecto al posponer una tarea', 'Default time when snoozing a task'),
+                      value: store.snoozeHours,
+                      options: {1, 3, 0, 72, 168, store.snoozeHours},
+                      label: (n) => switch (n) {
+                        0 => tr('Hasta mañana', 'Until tomorrow'),
+                        1 => tr('1 hora', '1 hour'),
+                        72 => tr('3 días', '3 days'),
+                        168 => tr('1 semana', '1 week'),
+                        _ => tr('$n horas', '$n hours'),
+                      },
+                      onChanged: (n) {
+                        store.snoozeHours = n;
+                        store.changed();
+                      },
                     ),
-                    ListTile(
-                      leading: const Icon(Icons.auto_delete_outlined),
-                      title: Text(tr('Vaciar la papelera', 'Empty the trash')),
-                      subtitle: Text(tr('Pasado este tiempo, las tareas se borran para siempre', 'After this time, tasks are deleted for good')),
-                      trailing: DropdownButton<int>(
-                        value: store.trashDays,
-                        underline: const SizedBox.shrink(),
-                        items: [
-                          for (final n in {1, 7, 30, 90, 0, store.trashDays})
-                            DropdownMenuItem(
-                              value: n,
-                              child: Text(switch (n) {
-                                0 => tr('Nunca', 'Never'),
-                                1 => tr('1 día', '1 day'),
-                                _ => tr('$n días', '$n days'),
-                              }),
-                            ),
-                        ],
-                        onChanged: (v) {
-                          store.trashDays = v!;
-                          store.changed();
-                          store.tick();
-                        },
-                      ),
+                    _choice(
+                      icon: Icons.auto_delete_outlined,
+                      title: tr('Vaciar la papelera', 'Empty the trash'),
+                      subtitle: tr('Pasado este tiempo, las tareas se borran para siempre', 'After this time, tasks are deleted for good'),
+                      value: store.trashDays,
+                      options: {1, 7, 30, 90, 0, store.trashDays},
+                      label: (n) => switch (n) {
+                        0 => tr('Nunca', 'Never'),
+                        1 => tr('1 día', '1 day'),
+                        _ => tr('$n días', '$n days'),
+                      },
+                      onChanged: (n) => _setTrashDays(context, n),
                     ),
                     SwitchListTile(
                       secondary: const Icon(Icons.delete_outline),
@@ -120,7 +155,6 @@ class SettingsPage extends StatelessWidget {
                       subtitle: Text(
                         '${tr('Tus datos solo se guardan en este dispositivo, en:', 'Your data is only stored on this device, at:')}\n${store.file.path}',
                       ),
-                      isThreeLine: true,
                     ),
                     ListTile(
                       leading: const Icon(Icons.upload_file_outlined),
@@ -202,6 +236,7 @@ class SettingsCard extends StatelessWidget {
 // Shared with the first-run setup page.
 
 Widget themeTile(AppStore store) => ListTile(
+  minVerticalPadding: 12,
   leading: const Icon(Icons.palette_outlined),
   title: Text(tr('Tema', 'Theme')),
   subtitle: Padding(
@@ -222,6 +257,7 @@ Widget themeTile(AppStore store) => ListTile(
 );
 
 Widget languageTile(AppStore store) => ListTile(
+  minVerticalPadding: 12,
   leading: const Icon(Icons.translate),
   title: Text(tr('Idioma', 'Language')),
   subtitle: Padding(

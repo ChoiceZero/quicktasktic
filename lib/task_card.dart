@@ -113,152 +113,171 @@ class _TaskCardState extends State<TaskCard> {
           child: InkWell(
             onTap: onTap,
             hoverColor: p.hairline,
-            child: _Tagged(
-              priority: task.priority,
-              muted: done,
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                    child: Row(
-                      children: [
-                        if (trashed)
-                          const SizedBox(width: 4)
-                        else
-                          IconButton(
-                            tooltip: done ? tr('Marcar como pendiente', 'Mark as pending') : tr('Completar', 'Complete'),
-                            onPressed: _toggle,
-                            style: _compactButton,
-                            icon: Icon(Icons.check_rounded, color: done ? brand : p.muted, size: 20),
-                          ),
-                        _KindIcon(kind: task.kind, accent: accent, muted: done ? p.muted : null),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                  child: Row(
+                    children: [
+                      if (trashed)
+                        const SizedBox(width: 36) // in line with the cards that have a check button
+                      else
+                        IconButton(
+                          tooltip: done ? tr('Marcar como pendiente', 'Mark as pending') : tr('Completar', 'Complete'),
+                          onPressed: _toggle,
+                          style: _compactButton,
+                          icon: Icon(Icons.check_rounded, color: done ? brand : p.muted, size: 20),
+                        ),
+                      _KindIcon(kind: task.kind, accent: accent, muted: done ? p.muted : null),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    task.title,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      height: 1.4,
+                                      fontWeight: FontWeight.w500,
+                                      color: done ? p.secondary : p.text,
+                                      decoration: done ? TextDecoration.lineThrough : null,
+                                      decorationColor: p.muted,
+                                    ),
+                                  ),
+                                ),
+                                if (task.priority != null) _PriorityTag(level: task.priority!, muted: done),
+                              ],
+                            ),
+                            if (task.url != null)
                               Text(
-                                task.title,
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  height: 1.4,
-                                  fontWeight: FontWeight.w500,
-                                  color: done ? p.secondary : p.text,
-                                  decoration: done ? TextDecoration.lineThrough : null,
-                                  decorationColor: p.muted,
+                                shownUrl(task.url!),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontFamily: mono, fontSize: 12, height: 1.6, color: done ? p.muted : accent),
+                              ),
+                            if (task.note.isNotEmpty)
+                              _Note(
+                                text: task.note,
+                                open: _open,
+                                onToggle: () => setState(() => _open = !_open),
+                                style: TextStyle(fontSize: 13, height: 1.5, color: p.secondary),
+                                link: TextStyle(color: done ? p.muted : p.accentFor(LinkKind.web)),
+                              ),
+                            if (task.progress > 0)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(2),
+                                        child: LinearProgressIndicator(
+                                          value: task.progress / 100,
+                                          minHeight: 4,
+                                          // The grey of plain notes is too faint to read as a level.
+                                          color: done
+                                              ? p.muted
+                                              : task.kind == LinkKind.none
+                                              ? p.secondary
+                                              : accent,
+                                          backgroundColor: p.hairline,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '${task.progress}%',
+                                      style: TextStyle(fontFamily: mono, fontSize: 11, color: p.muted),
+                                    ),
+                                  ],
                                 ),
                               ),
-                              if (task.url != null)
-                                Text(
-                                  task.url!,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontFamily: mono, fontSize: 12, height: 1.6, color: done ? p.muted : accent),
-                                ),
-                              if (task.note.isNotEmpty)
-                                _Note(
-                                  text: task.note,
-                                  open: _open,
-                                  onToggle: () => setState(() => _open = !_open),
-                                  style: TextStyle(fontSize: 13, height: 1.5, color: p.secondary),
-                                  link: TextStyle(color: done ? p.muted : p.accentFor(LinkKind.web)),
-                                ),
-                              if (task.progress > 0)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 4),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: ClipRRect(
-                                          borderRadius: BorderRadius.circular(2),
-                                          child: LinearProgressIndicator(
-                                            value: task.progress / 100,
-                                            minHeight: 4,
-                                            color: done ? p.muted : accent,
-                                            backgroundColor: p.hairline,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Text(
-                                        '${task.progress}%',
-                                        style: TextStyle(fontFamily: mono, fontSize: 11, color: p.muted),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              if (meta.isNotEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 2),
-                                  child: Wrap(
-                                    runSpacing: 2,
-                                    children: [
-                                      // The bar travels with the text before it, so a wrapped line never starts with one.
-                                      for (final (i, item) in meta.indexed)
-                                        Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Flexible(child: item),
-                                            if (i < meta.length - 1)
-                                              Padding(
-                                                padding: const EdgeInsets.symmetric(horizontal: 6),
-                                                child: Text(
-                                                  '|',
-                                                  style: TextStyle(fontFamily: mono, fontSize: 11, height: 1.4, color: p.muted),
-                                                ),
+                            if (meta.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Wrap(
+                                  runSpacing: 2,
+                                  children: [
+                                    // The bar travels with the text before it, so a wrapped line never starts with one.
+                                    for (final (i, item) in meta.indexed)
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Flexible(child: item),
+                                          if (i < meta.length - 1)
+                                            Padding(
+                                              padding: const EdgeInsets.symmetric(horizontal: 6),
+                                              child: Text(
+                                                '|',
+                                                style: TextStyle(fontFamily: mono, fontSize: 11, height: 1.4, color: p.muted),
                                               ),
-                                          ],
-                                        ),
-                                    ],
-                                  ),
+                                            ),
+                                        ],
+                                      ),
+                                  ],
                                 ),
-                            ],
-                          ),
+                              ),
+                          ],
                         ),
-                        const SizedBox(width: 4),
-                        if (trashed)
-                          IconButton(tooltip: tr('Restaurar', 'Restore'), onPressed: _toggle, style: _compactButton, icon: const Icon(Icons.restore_from_trash_outlined))
-                        else if (done)
-                          IconButton(tooltip: tr('Desarchivar', 'Unarchive'), onPressed: _toggle, style: _compactButton, icon: const Icon(Icons.unarchive_outlined))
-                        else
-                          PopupMenuButton<VoidCallback>(
-                            tooltip: tr('Más', 'More'),
-                            position: PopupMenuPosition.under,
-                            icon: const Icon(Icons.more_horiz),
-                            style: _compactButton,
-                            onSelected: (action) => action(),
-                            itemBuilder: (_) => [
-                              if (onEdit != null)
-                                PopupMenuItem(
-                                  value: onEdit,
-                                  child: ListTile(leading: const Icon(Icons.edit_outlined), title: Text(tr('Editar', 'Edit'))),
-                                ),
-                              if (onSnooze != null)
-                                PopupMenuItem(
-                                  value: onSnooze,
-                                  child: ListTile(leading: const Icon(Icons.snooze), title: Text(tr('Posponer', 'Snooze'))),
-                                ),
-                              if (onTrash != null)
-                                PopupMenuItem(
-                                  value: onTrash,
-                                  child: ListTile(leading: const Icon(Icons.delete_outline), title: Text(tr('Mover a la papelera', 'Move to trash'))),
-                                ),
-                            ],
-                          ),
-                        if (onDelete != null)
-                          IconButton(
-                            tooltip: trashed ? tr('Eliminar para siempre', 'Delete for good') : tr('Eliminar', 'Delete'),
-                            onPressed: onDelete,
-                            style: _compactButton,
-                            icon: Icon(trashed ? Icons.delete_forever_outlined : Icons.close),
-                          ),
-                        ?dragHandle,
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: 4),
+                      if (trashed)
+                        IconButton(
+                          tooltip: tr('Restaurar', 'Restore'),
+                          onPressed: _toggle,
+                          style: _compactButton,
+                          icon: const Icon(Icons.restore_from_trash_outlined),
+                        )
+                      else if (done)
+                        IconButton(
+                          tooltip: tr('Desarchivar', 'Unarchive'),
+                          onPressed: _toggle,
+                          style: _compactButton,
+                          icon: const Icon(Icons.unarchive_outlined),
+                        )
+                      else
+                        PopupMenuButton<VoidCallback>(
+                          tooltip: tr('Más', 'More'),
+                          position: PopupMenuPosition.under,
+                          icon: const Icon(Icons.more_horiz),
+                          style: _compactButton,
+                          onSelected: (action) => action(),
+                          itemBuilder: (_) => [
+                            if (onEdit != null)
+                              PopupMenuItem(
+                                value: onEdit,
+                                child: ListTile(leading: const Icon(Icons.edit_outlined), title: Text(tr('Editar', 'Edit'))),
+                              ),
+                            if (onSnooze != null)
+                              PopupMenuItem(
+                                value: onSnooze,
+                                child: ListTile(leading: const Icon(Icons.snooze), title: Text(tr('Posponer', 'Snooze'))),
+                              ),
+                            if (onTrash != null)
+                              PopupMenuItem(
+                                value: onTrash,
+                                child: ListTile(leading: const Icon(Icons.delete_outline), title: Text(tr('Mover a la papelera', 'Move to trash'))),
+                              ),
+                          ],
+                        ),
+                      if (onDelete != null)
+                        IconButton(
+                          tooltip: trashed ? tr('Eliminar para siempre', 'Delete for good') : tr('Eliminar', 'Delete'),
+                          onPressed: onDelete,
+                          style: _compactButton,
+                          icon: Icon(trashed ? Icons.delete_forever_outlined : Icons.close),
+                        ),
+                      ?dragHandle,
+                    ],
                   ),
-                  if (!done) Container(height: 2, color: accent),
-                ],
-              ),
+                ),
+                if (!done) Container(height: 2, color: accent),
+              ],
             ),
           ),
         ),
@@ -273,17 +292,13 @@ class _TaskCardState extends State<TaskCard> {
   }
 }
 
-/// Pins the priority tag to the card's top-right corner.
-class _Tagged extends StatelessWidget {
-  const _Tagged({required this.priority, required this.muted, required this.child});
-  final Priority? priority;
+class _PriorityTag extends StatelessWidget {
+  const _PriorityTag({required this.level, required this.muted});
+  final Priority level;
   final bool muted;
-  final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final level = priority;
-    if (level == null) return child;
     final p = context.palette;
     final color = muted
         ? p.muted
@@ -292,25 +307,14 @@ class _Tagged extends StatelessWidget {
             Priority.mid => p.accentFor(LinkKind.doc),
             Priority.high => p.negative,
           };
-    return Stack(
-      children: [
-        child,
-        Positioned(
-          top: 0,
-          right: 0,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: .18),
-              borderRadius: const BorderRadius.only(bottomLeft: Radius.circular(8)),
-            ),
-            child: Text(
-              priorityLabel(level),
-              style: TextStyle(fontFamily: mono, fontSize: 10, height: 1.4, color: color),
-            ),
-          ),
-        ),
-      ],
+    return Container(
+      margin: const EdgeInsets.only(left: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      decoration: BoxDecoration(color: color.withValues(alpha: .14), borderRadius: BorderRadius.circular(4)),
+      child: Text(
+        priorityLabel(level),
+        style: TextStyle(fontFamily: mono, fontSize: 11, height: 1.4, color: color),
+      ),
     );
   }
 }
@@ -359,7 +363,8 @@ class _Note extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final tp = TextPainter(
-        text: TextSpan(text: text, style: style),
+        // With the inherited font, or it measures a different one from the text on screen.
+        text: TextSpan(text: text, style: DefaultTextStyle.of(context).style.merge(style)),
         maxLines: _lines,
         textDirection: Directionality.of(context),
         textScaler: MediaQuery.textScalerOf(context),

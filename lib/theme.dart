@@ -129,7 +129,7 @@ class Palette extends ThemeExtension<Palette> {
     hairline: Color(0x17EDEDED), // primary text at 9%
     text: Color(0xFFEDEDED),
     secondary: Color(0xFFA1A1A6),
-    muted: Color(0xFF7C7C82),
+    muted: Color(0xFF8E8E94),
     link: Color(0xFF5CC3F7),
     youtube: Color(0xFFFF4D4D),
     noteStripe: Color(0xFF38383B),
@@ -153,7 +153,7 @@ class Palette extends ThemeExtension<Palette> {
     hairline: Color(0x17171717),
     text: Color(0xFF171717),
     secondary: Color(0xFF525252),
-    muted: Color(0xFF737373),
+    muted: Color(0xFF6A6A6F),
     link: Color(0xFF0A7BC2),
     youtube: Color(0xFFDC2626),
     noteStripe: Color(0xFFDADADD),
@@ -232,6 +232,7 @@ ThemeData buildTheme(Brightness b) {
   final scheme = ColorScheme.fromSeed(seedColor: brand, brightness: b, dynamicSchemeVariant: DynamicSchemeVariant.monochrome).copyWith(
     primary: brand,
     onPrimary: Colors.white,
+    error: p.negative,
     surface: p.page,
     onSurface: p.text,
     onSurfaceVariant: p.secondary,
