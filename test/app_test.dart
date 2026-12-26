@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -45,7 +46,7 @@ void main() {
     expect(find.text('https://youtu.be/abc'), findsOneWidget);
 
     // Complete it: it leaves the pending list (completed section starts collapsed).
-    final card = find.ancestor(of: find.text('Ver trailer'), matching: find.byType(Row)).first;
+    final card = find.ancestor(of: find.text('Ver trailer'), matching: find.byType(TaskCard));
     await tester.tap(find.descendant(of: card, matching: find.byTooltip('Completar')));
     await tester.pump();
     expect(find.text('Ver trailer'), findsOneWidget); // still fading out
@@ -58,7 +59,7 @@ void main() {
     await tester.tap(find.text('Completadas'));
     await tester.pump();
     expect(find.text('Ver trailer'), findsOneWidget);
-    final doneCard = find.ancestor(of: find.text('Ver trailer'), matching: find.byType(Row)).first;
+    final doneCard = find.ancestor(of: find.text('Ver trailer'), matching: find.byType(TaskCard));
     await tester.tap(find.descendant(of: doneCard, matching: find.byTooltip('Desarchivar')).first);
     await tester.pump(const Duration(milliseconds: 300));
     expect(store.groups.first.tasks.last.title, 'Ver trailer');
@@ -484,10 +485,7 @@ void main() {
     addTearDown(tester.view.reset);
 
     final g = store.groups.first;
-    g.tasks.insertAll(0, [
-      Task.create(title: 'Corta'),
-      Task.create(title: 'Con día', day: DateTime.now()),
-    ]);
+    g.tasks.insertAll(0, [Task.create(title: 'Corta'), Task.create(title: 'Con día', day: DateTime.now())]);
     await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
 
     final simple = find.ancestor(of: find.text('Corta'), matching: find.byType(TaskCard));
@@ -586,5 +584,133 @@ void main() {
     expect(task.progress, 50);
     expect(find.text('50%'), findsOneWidget);
     expect(tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value, 0.5);
+  });
+
+  Future<void> open(WidgetTester tester, Size size) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('the undo notice leaves on its own; a failed save stays until closed', (tester) async {
+    await open(tester, const Size(1200, 900));
+    await tester.tap(find.byTooltip('Eliminar').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Deshacer'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 9));
+    await tester.pumpAndSettle();
+    expect(find.text('Deshacer'), findsNothing);
+
+    store.problem.value = StoreProblem.unsaved;
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 30));
+    expect(find.textContaining('No se pudieron guardar los cambios'), findsOneWidget);
+  });
+
+  testWidgets('an unreadable data file is announced when the app opens', (tester) async {
+    store.problem.value = StoreProblem.unreadable;
+    await open(tester, const Size(400, 900));
+    expect(find.textContaining('No se pudieron leer tus datos'), findsOneWidget);
+  });
+
+  testWidgets('Ctrl+K still works after clicking outside a field', (tester) async {
+    await open(tester, const Size(1200, 900));
+    await tester.tap(find.widgetWithText(TextField, 'Añadir tarea o pegar un enlace'));
+    await tester.pump();
+    await tester.tapAt(const Offset(800, 60), kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.widgetWithText(TextField, 'Buscar')).focusNode!.hasFocus, true);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets('a store change does not animate the theme', (tester) async {
+    await open(tester, const Size(1200, 900));
+    store.changed();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(tester.hasRunningAnimations, false);
+  });
+
+  testWidgets('a link that cannot be parsed says so', (tester) async {
+    store.groups.first.tasks.insert(0, Task.create(title: 'Mala', url: 'nota: algo'));
+    await open(tester, const Size(1200, 900));
+    await tester.tap(find.text('Mala'));
+    await tester.pump();
+    expect(find.text('No se pudo abrir el enlace'), findsOneWidget);
+  });
+
+  testWidgets('saving without a title explains what is missing', (tester) async {
+    await open(tester, const Size(1200, 1200));
+    await tester.tap(find.byTooltip('Ajustes de la nueva tarea'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Añadir'));
+    await tester.pumpAndSettle();
+    expect(find.text('Escribe un título o un enlace'), findsOneWidget);
+  });
+
+  testWidgets('the list reaches the edge of a wide window; its content does not', (tester) async {
+    await open(tester, const Size(1920, 900));
+    expect(tester.getRect(find.byType(CustomScrollView).last).right, 1920);
+    expect(tester.getRect(find.byType(TaskCard).first).right, 256 + 1048);
+  });
+
+  testWidgets('the priority tag never covers the card buttons', (tester) async {
+    store.groups.first.tasks.insert(0, Task.create(title: 'P', priority: Priority.high));
+    await open(tester, const Size(400, 900));
+    final card = find.byType(TaskCard).first;
+    final tag = tester.getRect(find.descendant(of: card, matching: find.text('Alta')));
+    expect(tag.overlaps(tester.getRect(find.descendant(of: card, matching: find.byTooltip('Más')))), false);
+  });
+
+  testWidgets('phone search: Enter shows the results and the header clears them', (tester) async {
+    await open(tester, const Size(400, 900));
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Buscar'), 'repositorio');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(find.byType(Drawer), findsNothing);
+    expect(find.byType(TaskCard), findsOneWidget);
+    await tester.tap(find.byTooltip('Limpiar búsqueda'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TaskCard), findsWidgets);
+    expect(find.byTooltip('Limpiar búsqueda'), findsNothing);
+  });
+
+  testWidgets('settings: fits large text, retitles with the language, asks before emptying trash', (tester) async {
+    final g = store.groups.first;
+    g.trash.add(Task.create(title: 'Vieja')..deletedAt = DateTime.now().subtract(const Duration(days: 5)));
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await open(tester, const Size(400, 2400));
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Configuración'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    Future<void> pick(String days) async {
+      await tester.tap(find.text('30 días'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(days).last);
+      await tester.pumpAndSettle();
+    }
+
+    await pick('1 día');
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect((store.trashDays, g.trash.length), (30, 1));
+    await pick('7 días'); // nothing that old: no question
+    expect((store.trashDays, g.trash.length), (7, 1));
+
+    store.language = 'en';
+    store.changed();
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Settings'), findsOneWidget);
   });
 }

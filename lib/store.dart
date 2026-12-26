@@ -13,6 +13,9 @@ const agendaView = '_agenda';
 /// Levels of subgroups below a top-level group.
 const maxDepth = 2;
 
+/// Something about the data file the user has to know.
+enum StoreProblem { unreadable, unsaved }
+
 /// All app state. Saved to one JSON file on this device; nothing leaves it.
 class AppStore extends ChangeNotifier {
   AppStore(this.file);
@@ -41,6 +44,8 @@ class AppStore extends ChangeNotifier {
   bool setupDone = true;
   String? lastView;
 
+  final problem = ValueNotifier<StoreProblem?>(null);
+
   Future<void> _pending = Future.value();
 
   Future<void> load() async {
@@ -55,6 +60,7 @@ class AppStore extends ChangeNotifier {
       // Keep the unreadable file instead of overwriting the user's data.
       await file.rename('${file.path}.corrupt-${DateTime.now().millisecondsSinceEpoch}');
       groups.clear();
+      problem.value = StoreProblem.unreadable;
       return;
     }
     tick();
@@ -131,7 +137,18 @@ class AppStore extends ChangeNotifier {
   /// Call after mutating any group, task or setting.
   void changed() {
     notifyListeners();
-    _save().catchError((Object e) => debugPrint('Quicktasktic: save failed: $e'));
+    _save().then(
+      (_) {
+        if (problem.value == StoreProblem.unsaved) problem.value = null;
+      },
+      onError: (Object e) {
+        debugPrint('Quicktasktic: save failed: $e');
+        // Through null, so every failed save warns again.
+        problem
+          ..value = null
+          ..value = StoreProblem.unsaved;
+      },
+    );
   }
 
   Future<void> flush() => _pending;
@@ -346,7 +363,8 @@ class AppStore extends ChangeNotifier {
   }
 
   int get dueTodayCount {
-    final tomorrow = dateOnly(DateTime.now()).add(const Duration(days: 1));
+    final now = DateTime.now();
+    final tomorrow = DateTime(now.year, now.month, now.day + 1);
     return agenda().where((e) => e.$2.day!.isBefore(tomorrow)).length;
   }
 

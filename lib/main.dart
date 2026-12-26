@@ -28,6 +28,10 @@ class QuicktaskticApp extends StatelessWidget {
   final AppStore store;
   final String version;
 
+  // Built once: a new ThemeData on every store change would animate and rebuild the whole app.
+  static final _light = buildTheme(Brightness.light);
+  static final _dark = buildTheme(Brightness.dark);
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: store,
@@ -36,8 +40,8 @@ class QuicktaskticApp extends StatelessWidget {
       return MaterialApp(
         title: 'Quicktasktic',
         debugShowCheckedModeBanner: false,
-        theme: buildTheme(Brightness.light),
-        darkTheme: buildTheme(Brightness.dark),
+        theme: _light,
+        darkTheme: _dark,
         themeMode: store.themeMode,
         locale: Locale(lang),
         supportedLocales: [for (final l in languages.keys) Locale(l)],

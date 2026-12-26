@@ -385,4 +385,51 @@ void main() {
     expect(dayLabel(DateTime(2026, 12, 21), now: now), 'Monday, Dec 21');
     expect(monthYear(now), 'December 2026');
   });
+
+  test('day labels count calendar days, also across clock changes', () {
+    // Fails only in a time zone with daylight saving, e.g. TZ=Europe/Madrid.
+    for (var d = 1; d <= 365; d++) {
+      expect(dayLabel(DateTime(2027, 1, d + 1), now: DateTime(2027, 1, d)), 'Mañana');
+    }
+  });
+
+  test('quick add leaves the sentence around a link clean', () {
+    (String, String?) add(String s) {
+      final t = Task.fromInput(s);
+      return (t.title, t.url);
+    }
+
+    expect(add('Leer https://a.com/x.'), ('Leer', 'https://a.com/x'));
+    expect(add('Leer (https://a.com/x) hoy'), ('Leer hoy', 'https://a.com/x'));
+    expect(add('Ver https://es.wikipedia.org/wiki/Foo_(bar)'), ('Ver', 'https://es.wikipedia.org/wiki/Foo_(bar)'));
+    expect(add('Escribir a ana@example.com.'), ('Escribir a', 'mailto:ana@example.com'));
+    expect(add('Reservar hotel:Ritz'), ('Reservar hotel:Ritz', null));
+  });
+
+  test('a pasted phone number becomes a phone card; dates and short numbers do not', () {
+    final t = Task.fromInput('+34 600 11 12 22');
+    expect((t.title, t.url, shownUrl(t.url!)), ('+34 600 11 12 22', 'tel:+34600111222', '+34600111222'));
+    for (final s in ['2026-12-26', '26.12.2026 - 27.12.2026', '123456']) {
+      expect(Task.fromInput(s).url, null, reason: s);
+    }
+  });
+
+  test('an unreadable file and a failed save are reported, until a save works', () async {
+    await store.file.writeAsString('{nope');
+    final s = AppStore(store.file);
+    await s.load();
+    expect(s.problem.value, StoreProblem.unreadable);
+
+    final blocked = Directory('${store.file.parent.path}/taken');
+    await blocked.create();
+    final b = AppStore(File(blocked.path)); // a folder where the file should go
+    b.changed();
+    await expectLater(b.flush(), throwsA(isA<FileSystemException>()));
+    expect(b.problem.value, StoreProblem.unsaved);
+    await blocked.delete();
+    b.changed();
+    await b.flush();
+    await pumpEventQueue();
+    expect(b.problem.value, null);
+  });
 }
