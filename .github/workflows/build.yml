@@ -1,4 +1,4 @@
-# Reusable: builds signed Android APKs, Windows zip, Linux tarball and AppImage, then publishes a GitHub release.
+# Reusable: tests, builds signed Android APKs, Windows zip, Linux tarball and AppImage, then publishes a GitHub release.
 name: Build and publish
 
 on:
@@ -23,7 +23,23 @@ env:
   FLUTTER_VERSION: 3.50.3
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+        env:
+          TZ: Europe/Madrid # the clock change test needs a time zone that has them
+
   version:
+    needs: test
     runs-on: ubuntu-latest
     outputs:
       name: ${{ steps.v.outputs.name }}

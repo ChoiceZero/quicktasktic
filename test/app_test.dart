@@ -508,7 +508,7 @@ void main() {
     expect(tester.getSize(find.byType(TaskCard).first).height, lessThan(54));
     await openEditor(tester, find.byTooltip('Más').first);
     expect(find.widgetWithText(TextField, a.title), findsOneWidget);
-    await tester.tapAt(const Offset(5, 5));
+    await tester.tap(find.text('Cancelar'));
     await tester.pumpAndSettle();
 
     final before = DateTime.now();
@@ -712,5 +712,60 @@ void main() {
     store.changed();
     await tester.pumpAndSettle();
     expect(find.widgetWithText(AppBar, 'Settings'), findsOneWidget);
+  });
+
+  testWidgets('closing the window waits for the last change to be saved', (tester) async {
+    await open(tester, const Size(1200, 900));
+    await tester.runAsync(() async {
+      store.addTask(store.groups.first, Task.create(title: 'Última'));
+      await tester.binding.handleRequestAppExit();
+      expect(store.file.readAsStringSync(), contains('Última'));
+    });
+  });
+
+  testWidgets('a link to a file or program asks before opening', (tester) async {
+    final opened = <String>[];
+    const channel = MethodChannel('plugins.flutter.io/url_launcher');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'launch') opened.add((call.arguments as Map)['url'] as String);
+      return true;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+    store.groups.first.tasks.insertAll(0, [Task.create(title: 'Fotos', url: 'file:///tmp/x.exe'), Task.create(title: 'Web', url: 'https://a.com/x')]);
+    await open(tester, const Size(1200, 900));
+    await tester.tap(find.text('Fotos'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(opened, isEmpty);
+    await tester.tap(find.text('Fotos'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Abrir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Web'));
+    await tester.pumpAndSettle();
+    expect(opened, ['file:///tmp/x.exe', 'https://a.com/x']);
+  });
+
+  testWidgets('a click outside the editor keeps what was typed; Escape cancels', (tester) async {
+    await open(tester, const Size(1200, 1200));
+    await openEditor(tester, find.byTooltip('Más').first);
+    await tester.enterText(find.widgetWithText(TextField, 'Nota (opcional)'), 'Una nota larga');
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(find.text('Una nota larga'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  testWidgets('the day of a very old task can be changed', (tester) async {
+    store.groups.first.tasks.first.day = DateTime(2010, 5, 3);
+    await open(tester, const Size(1200, 1200));
+    await openEditor(tester, find.byTooltip('Más').first);
+    await tester.tap(find.text('lunes 3 may 2010').last);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(DatePickerDialog), findsOneWidget);
   });
 }

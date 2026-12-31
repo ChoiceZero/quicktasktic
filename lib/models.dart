@@ -1,3 +1,4 @@
+import 'dart:io' show InternetAddress;
 import 'dart:math';
 
 import 'l10n.dart';
@@ -6,13 +7,17 @@ import 'l10n.dart';
 enum LinkKind { none, youtube, music, github, maps, doc, mail, phone, web }
 
 // Punctuation closing the sentence is not part of the link; balanced brackets, as in "/Foo_(bar)", are.
+// An email is only looked for at the start of a word: trying from every letter of a long one takes seconds.
 final _urlRe = RegExp(
-  r'''\b(https?://|www\.|mailto:|tel:)(\([^\s()]*\)|[^\s()])*(\([^\s()]*\)|[^\s().,;:!?'"»”\]])|[\w.+-]+@[\w-]+(\.[\w-]+)+''',
+  r'''\b(https?://|www\.|mailto:|tel:)(\([^\s()]*\)|[^\s()])*(\([^\s()]*\)|[^\s().,;:!?'"»”\]])|(?<![\w.+-])[\w.+-]+@[\w-]+(\.[\w-]+)+''',
   caseSensitive: false,
 );
 final _emailRe = RegExp(r'^[\w.+-]+@[\w-]+(\.[\w-]+)+$');
 final _phoneRe = RegExp(r'^\+?[\d\s().-]{6,}$');
 final _rand = Random();
+
+/// "192.168.1.10" is an address, not a number to call.
+bool _isPhone(String s) => _phoneRe.hasMatch(s) && InternetAddress.tryParse(s) == null;
 
 String newId() => '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${_rand.nextInt(1 << 32).toRadixString(36)}';
 
@@ -22,7 +27,7 @@ String? normalizeUrl(String? raw) {
   if (url.isEmpty) return null;
   if (RegExp(r'^([a-z][a-z0-9+.-]*://|mailto:|tel:)', caseSensitive: false).hasMatch(url)) return url;
   if (_emailRe.hasMatch(url)) return 'mailto:$url';
-  if (_phoneRe.hasMatch(url)) return 'tel:${url.replaceAll(RegExp(r'[^\d+]'), '')}';
+  if (_isPhone(url)) return 'tel:${url.replaceAll(RegExp(r'[^\d+]'), '')}';
   return 'https://$url';
 }
 
@@ -149,11 +154,17 @@ class Task {
     if (m == null) {
       // 9 to 15 digits: long enough not to be a date, short enough to be a real number.
       final digits = text.replaceAll(RegExp(r'\D'), '').length;
-      return Task.create(title: text, url: _phoneRe.hasMatch(text) && digits >= 9 && digits <= 15 ? text : null);
+      return Task.create(title: text, url: _isPhone(text) && digits >= 9 && digits <= 15 ? text : null);
     }
     final url = normalizeUrl(m.group(0))!;
-    final after = text.substring(m.end).replaceFirst(RegExp(r'^[.,;:!?]+(?=\s|$)'), '');
-    final title = '${text.substring(0, m.start)} $after'.replaceAll(RegExp(r'\(\s*\)'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+    var before = text.substring(0, m.start), after = text.substring(m.end);
+    final open = RegExp(r'\(\s*$'), close = RegExp(r'^\s*\)');
+    if (open.hasMatch(before) && close.hasMatch(after)) {
+      before = before.replaceFirst(open, '');
+      after = after.replaceFirst(close, '');
+    }
+    after = after.replaceFirst(RegExp(r'^[.,;:!?]+(?=\s|$)'), '');
+    final title = '$before $after'.replaceAll(RegExp(r'\s+'), ' ').trim();
     return Task.create(title: title.isEmpty ? prettyUrl(url) : title, url: url);
   }
 

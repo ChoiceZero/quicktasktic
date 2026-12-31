@@ -100,11 +100,11 @@ In CI, set the repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_P
 
 ### Workflows
 
-All are manual: *Actions → workflow → Run workflow*.
+All are manual: *Actions → workflow → Run workflow*. Each one analyzes and tests first, and stops there if that fails.
 
 | Workflow | Does |
 | --- | --- |
-| `ci.yml` | Analyze, test and build the three platforms without publishing |
+| `ci.yml` | Builds the three platforms without publishing |
 | `release.yml` | Publishes a stable `vX.Y.Z` release from the chosen branch |
 | `prerelease.yml` | Publishes `vX.Y.Z-pre.N` |
 
