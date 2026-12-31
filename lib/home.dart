@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ffi' show Abi;
 import 'dart:math';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -59,7 +60,7 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     _clock = Timer.periodic(const Duration(seconds: 30), (_) => _refresh());
-    _lifecycle = AppLifecycleListener(onResume: _refresh);
+    _lifecycle = AppLifecycleListener(onResume: _refresh, onExitRequested: _exit);
     store.problem.addListener(_warnProblem);
     if (store.problem.value != null) WidgetsBinding.instance.addPostFrameCallback((_) => _warnProblem());
     // Fresh install: show the setup page once, over the seeded sample data.
@@ -95,6 +96,13 @@ class _HomePageState extends State<HomePage> {
   void _refresh() {
     store.tick();
     setState(() {});
+  }
+
+  /// Closing the window right after a change must not cut its save short.
+  Future<AppExitResponse> _exit() async {
+    if (store.problem.value == StoreProblem.unsaved) store.changed(); // one more try
+    await store.flush().catchError((_) {});
+    return AppExitResponse.exit;
   }
 
   @override
@@ -289,6 +297,20 @@ class _HomePageState extends State<HomePage> {
       return;
     }
     final uri = Uri.tryParse(t.url!);
+    // An imported task can point anywhere, and opening a file may run it.
+    if (uri != null &&
+        !const ['http', 'https', 'mailto', 'tel'].contains(uri.scheme) &&
+        !await confirm(
+          context,
+          tr('Abrir enlace', 'Open link'),
+          tr(
+            '«${t.url}» no es una web, un email ni un teléfono: puede abrir un archivo o un programa. Ábrelo solo si te fías.',
+            '"${t.url}" is not a web page, email or phone: it may open a file or a program. Open it only if you trust it.',
+          ),
+          action: tr('Abrir', 'Open'),
+        )) {
+      return;
+    }
     final ok = uri != null && await launchUrl(uri, mode: LaunchMode.externalApplication).catchError((_) => false);
     if (!ok && mounted) _snack(tr('No se pudo abrir el enlace', 'Could not open the link'));
   }

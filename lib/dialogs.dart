@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'l10n.dart';
@@ -100,7 +101,12 @@ Future<(String, String)?> editGroup(BuildContext context, {Group? group, Group? 
 Future<bool> editTask(BuildContext context, Task task, {required DateTime Function() defaultWake, bool isNew = false}) async {
   final saved = await showDialog<bool>(
     context: context,
-    builder: (_) => _TaskEditor(task: task, isNew: isNew, defaultWake: defaultWake),
+    // A stray click outside would throw away a long note; Escape still cancels.
+    barrierDismissible: false,
+    builder: (c) => CallbackShortcuts(
+      bindings: {const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.pop(c, false)},
+      child: _TaskEditor(task: task, isNew: isNew, defaultWake: defaultWake),
+    ),
   );
   return saved ?? false;
 }
@@ -157,18 +163,26 @@ class _TaskEditorState extends State<_TaskEditor> {
 
   Future<void> _pickDay() async {
     final now = DateTime.now();
-    final picked = await showDatePicker(context: context, initialDate: day ?? now, firstDate: DateTime(now.year - 5), lastDate: DateTime(now.year + 10));
+    final from = day ?? now, first = DateTime(now.year - 5), last = DateTime(now.year + 10);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: from,
+      // The picker rejects a current day outside its range.
+      firstDate: from.isBefore(first) ? from : first,
+      lastDate: from.isAfter(last) ? from : last,
+    );
     if (picked != null) setState(() => day = picked);
   }
 
   Future<void> _pickWake() async {
     final now = DateTime.now();
     final from = wakeAt ?? widget.defaultWake();
+    final last = DateTime(now.year + 10);
     final date = await showDatePicker(
       context: context,
       initialDate: from.isBefore(now) ? now : from,
       firstDate: DateTime(now.year, now.month, now.day),
-      lastDate: DateTime(now.year + 10),
+      lastDate: from.isAfter(last) ? from : last,
     );
     if (date == null || !mounted) return;
     final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(from));

@@ -432,4 +432,58 @@ void main() {
     await pumpEventQueue();
     expect(b.problem.value, null);
   });
+
+  test('a damaged file that cannot be moved aside is never overwritten', () async {
+    await store.file.writeAsString('{damaged');
+    await Process.run('chmod', ['555', dir.path]); // the folder is read-only: no rename
+    final s = AppStore(store.file);
+    await s.load();
+    expect(s.problem.value, StoreProblem.unreadable);
+    s.changed();
+    await expectLater(s.flush(), throwsA(isA<FileSystemException>()));
+    expect(await store.file.readAsString(), '{damaged');
+
+    await Process.run('chmod', ['755', dir.path]);
+    s.changed();
+    await s.flush();
+    final aside = dir.listSync().singleWhere((f) => f.path.contains('.corrupt-')) as File;
+    expect(await aside.readAsString(), '{damaged');
+    expect(await store.file.readAsString(), s.exportJson());
+
+    // "Delete all data" means the damaged copy too.
+    s.clearAll();
+    await s.flush();
+    expect(dir.listSync().map((f) => f.path), [store.file.path]);
+  });
+
+  test('the app still opens when the first save fails', () async {
+    final s = AppStore(File('${store.file.path}/x/data.json')); // inside a file: cannot be created
+    await s.load();
+    await pumpEventQueue();
+    expect((s.groups.isNotEmpty, s.problem.value), (true, StoreProblem.unsaved));
+  });
+
+  test('tasks of the same day keep their order in a long agenda', () {
+    store.clearAll();
+    final g = store.addGroup('G', 'blue');
+    store.addTasks(g, [for (var i = 0; i < 40; i++) Task.create(title: '$i', day: DateTime(2026, 12, 24))]);
+    expect(store.agenda().map((e) => e.$2), g.tasks);
+  });
+
+  test('an IP address is not a phone number', () {
+    expect(normalizeUrl('192.168.1.10'), 'https://192.168.1.10');
+    expect(Task.fromInput('192.168.1.10').url, null);
+    expect(normalizeUrl('600.11.12.22'), 'tel:600111222');
+  });
+
+  test('quick add only drops the brackets around the link', () {
+    expect(Task.fromInput('Arreglar main() https://a.com/x').title, 'Arreglar main()');
+    expect(Task.fromInput('Leer ( https://a.com/x ).').title, 'Leer');
+  });
+
+  test('a long word without spaces does not freeze the link search', () {
+    final w = Stopwatch()..start();
+    expect(linkMatches('a' * 50000), isEmpty);
+    expect(w.elapsed, lessThan(const Duration(seconds: 5)));
+  });
 }

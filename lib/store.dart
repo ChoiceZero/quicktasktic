@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show mergeSort;
 import 'package:material_ui/material_ui.dart';
 
 import 'l10n.dart';
@@ -48,22 +49,35 @@ class AppStore extends ChangeNotifier {
 
   Future<void> _pending = Future.value();
 
+  /// [file] is unreadable and still in its place: nothing may be written over it.
+  bool _damaged = false;
+
+  /// The next save also deletes the unreadable copies kept aside.
+  bool _dropCopies = false;
+
   Future<void> load() async {
     if (!await file.exists()) {
       _seed();
-      await _save();
-      return;
+      changed();
+      return flush().catchError((_) {}); // told through [problem]; the app has to open anyway
     }
     try {
       _apply(jsonDecode(await file.readAsString()) as Map<String, dynamic>);
     } catch (_) {
-      // Keep the unreadable file instead of overwriting the user's data.
-      await file.rename('${file.path}.corrupt-${DateTime.now().millisecondsSinceEpoch}');
+      _damaged = true;
       groups.clear();
       problem.value = StoreProblem.unreadable;
-      return;
+      return _setAside().catchError((_) {}); // read-only or in use: every save tries again first
     }
     tick();
+  }
+
+  /// Keeps the unreadable file instead of overwriting the user's data.
+  Future<void> _setAside() async {
+    if (!_damaged) return;
+    // Gone when the user moved it by hand meanwhile.
+    if (await file.exists()) await file.rename('${file.path}.corrupt-${DateTime.now().millisecondsSinceEpoch}');
+    _damaged = false;
   }
 
   void _apply(Map<String, dynamic> j) {
@@ -131,7 +145,14 @@ class AppStore extends ChangeNotifier {
     await file.parent.create(recursive: true);
     final tmp = File('${file.path}.tmp');
     await tmp.writeAsString(const JsonEncoder.withIndent(' ').convert(toJson()), flush: true);
+    await _setAside();
     await tmp.rename(file.path);
+    if (_dropCopies) {
+      await for (final f in file.parent.list()) {
+        if (f.path.startsWith('${file.path}.corrupt-')) await f.delete();
+      }
+      _dropCopies = false;
+    }
   });
 
   /// Call after mutating any group, task or setting.
@@ -342,11 +363,16 @@ class AppStore extends ChangeNotifier {
   }
 
   /// Pending tasks that have a day, soonest first.
-  List<(Group, Task)> agenda() => [
-    for (final g in groups)
-      for (final t in g.tasks)
-        if (t.day != null) (g, t),
-  ]..sort((a, b) => a.$2.day!.compareTo(b.$2.day!));
+  List<(Group, Task)> agenda() {
+    final items = [
+      for (final g in groups)
+        for (final t in g.tasks)
+          if (t.day != null) (g, t),
+    ];
+    // List.sort shuffles tasks of the same day once there are more than 32.
+    mergeSort(items, compare: (a, b) => a.$2.day!.compareTo(b.$2.day!));
+    return items;
+  }
 
   /// Tasks whose title, link or note contain [query] (any case), pending first. Trash excluded.
   List<(Group, Task)> search(String query) {
@@ -436,6 +462,7 @@ class AppStore extends ChangeNotifier {
   void clearAll() {
     groups.clear();
     lastView = null;
+    _dropCopies = true;
     changed();
   }
 }

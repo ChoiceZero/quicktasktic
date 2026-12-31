@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'home.dart' show AppLogo;
 import 'l10n.dart';
+import 'settings_page.dart' show SettingsCard;
 import 'theme.dart';
 
 const developer = 'Unax Martinez Llorente';
@@ -16,7 +17,7 @@ const _privacyEs = '''Quicktasktic funciona 100% sin conexión.
 • Tus grupos, tareas y ajustes se guardan solo en un archivo dentro de este dispositivo.
 • Los enlaces de tus tareas se abren en el navegador o app que elijas; a partir de ahí se aplica la política de esa web.
 • Las copias de seguridad solo se crean cuando tú las exportas, y van al lugar que tú eliges.
-• Desinstalar la app o usar «Borrar todos los datos» elimina toda la información.''';
+• «Borrar todos los datos» elimina tus grupos y tareas. En Android, desinstalar la app también; en Windows y Linux el archivo se queda, así que bórralos antes.''';
 
 const _privacyEn = '''Quicktasktic works 100% offline.
 
@@ -25,7 +26,7 @@ const _privacyEn = '''Quicktasktic works 100% offline.
 • Your groups, tasks and settings are stored only in a file on this device.
 • Links in your tasks open in the browser or app you choose; from there, that site's policy applies.
 • Backups are only created when you export them, and go where you choose.
-• Uninstalling the app or using "Delete all data" removes all information.''';
+• "Delete all data" removes your groups and tasks. On Android, uninstalling the app does too; on Windows and Linux the file stays, so delete them first.''';
 
 String get privacyText => tr(_privacyEs, _privacyEn);
 
@@ -44,7 +45,12 @@ class AboutPage extends StatelessWidget {
   const AboutPage({super.key, required this.version});
   final String version;
 
-  void _open(String url) => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  Future<void> _open(BuildContext context, String url) async {
+    final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication).catchError((_) => false);
+    if (!ok && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('No se pudo abrir el enlace', 'Could not open the link'))));
+    }
+  }
 
   void _text(BuildContext context, String title, String body) => Navigator.push(
     context,
@@ -69,15 +75,7 @@ class AboutPage extends StatelessWidget {
     final p = context.palette;
     Widget card(List<Widget> children) => Padding(
       padding: const EdgeInsets.only(bottom: 16),
-      child: Material(
-        color: p.card,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: p.hairline),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(children: children),
-      ),
+      child: SettingsCard(children: children),
     );
     return Scaffold(
       appBar: AppBar(title: Text(tr('Acerca de', 'About'))),
@@ -111,14 +109,14 @@ class AboutPage extends StatelessWidget {
                   title: Text(tr('Desarrollador', 'Developer')),
                   subtitle: const Text(developer),
                   trailing: const Icon(Icons.open_in_new, size: 18),
-                  onTap: () => _open(developerUrl),
+                  onTap: () => _open(context, developerUrl),
                 ),
                 ListTile(
                   leading: const Icon(Icons.code),
                   title: Text(tr('Código fuente', 'Source code')),
                   subtitle: const Text(repoUrl),
                   trailing: const Icon(Icons.open_in_new, size: 18),
-                  onTap: () => _open(repoUrl),
+                  onTap: () => _open(context, repoUrl),
                 ),
               ]),
               card([
@@ -127,13 +125,13 @@ class AboutPage extends StatelessWidget {
                   title: Text(tr('Apóyame', 'Support me')),
                   subtitle: Text(tr('Dale una estrella al proyecto o compártelo', 'Star the project or share it')),
                   trailing: const Icon(Icons.open_in_new, size: 18),
-                  onTap: () => _open(repoUrl),
+                  onTap: () => _open(context, repoUrl),
                 ),
                 ListTile(
                   leading: const Icon(Icons.bug_report_outlined),
                   title: Text(tr('Reportar un problema o sugerir una idea', 'Report a problem or suggest an idea')),
                   trailing: const Icon(Icons.open_in_new, size: 18),
-                  onTap: () => _open('$repoUrl/issues'),
+                  onTap: () => _open(context, '$repoUrl/issues'),
                 ),
               ]),
               card([
