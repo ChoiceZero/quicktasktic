@@ -6,10 +6,10 @@ import 'l10n.dart';
 /// What a card holds, detected from its link: each kind gets its own icon and colour.
 enum LinkKind { none, youtube, music, github, maps, doc, mail, phone, web }
 
-// Punctuation closing the sentence is not part of the link; balanced brackets, as in "/Foo_(bar)", are.
+// Punctuation closing the sentence is not part of the link; balanced brackets, as in "/Foo_(bar)", are. "<" and ">" never are.
 // An email is only looked for at the start of a word: trying from every letter of a long one takes seconds.
 final _urlRe = RegExp(
-  r'''\b(https?://|www\.|mailto:|tel:)(\([^\s()]*\)|[^\s()])*(\([^\s()]*\)|[^\s().,;:!?'"»”\]])|(?<![\w.+-])[\w.+-]+@[\w-]+(\.[\w-]+)+''',
+  r'''\b(https?://|www\.|mailto:|tel:)(\([^\s()<>]*\)|[^\s()<>])*(\([^\s()<>]*\)|[^\s().,;:!?'"»”\]<>])|(?<![\w.+-])[\w.+-]+@[\w-]+(\.[\w-]+)+''',
   caseSensitive: false,
 );
 final _emailRe = RegExp(r'^[\w.+-]+@[\w-]+(\.[\w-]+)+$');
@@ -158,7 +158,7 @@ class Task {
     }
     final url = normalizeUrl(m.group(0))!;
     var before = text.substring(0, m.start), after = text.substring(m.end);
-    final open = RegExp(r'\(\s*$'), close = RegExp(r'^\s*\)');
+    final open = RegExp(r'[(\[<«“]\s*$'), close = RegExp(r'^\s*[)\]>»”]');
     if (open.hasMatch(before) && close.hasMatch(after)) {
       before = before.replaceFirst(open, '');
       after = after.replaceFirst(close, '');
