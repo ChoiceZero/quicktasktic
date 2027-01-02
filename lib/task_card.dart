@@ -283,11 +283,15 @@ class _TaskCardState extends State<TaskCard> {
         ),
       ),
     );
-    return AnimatedOpacity(
-      opacity: _leaving ? 0 : 1,
-      duration: _leave,
-      curve: ease,
-      child: AnimatedScale(scale: _leaving ? .96 : 1, duration: _leave, curve: ease, child: card),
+    // Already on its way out: deleting it now would be undone by the move that is about to happen.
+    return IgnorePointer(
+      ignoring: _leaving,
+      child: AnimatedOpacity(
+        opacity: _leaving ? 0 : 1,
+        duration: _leave,
+        curve: ease,
+        child: AnimatedScale(scale: _leaving ? .96 : 1, duration: _leave, curve: ease, child: card),
+      ),
     );
   }
 }
