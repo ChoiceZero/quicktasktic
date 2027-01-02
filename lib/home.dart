@@ -121,6 +121,8 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _select(String id) {
+    // The list is shared by every group: another one starts at its top.
+    if (id != view && _scroll.hasClients) _scroll.jumpTo(0);
     store.lastView = id;
     store.changed();
     if (_scaffold.currentState?.isDrawerOpen ?? false) Navigator.pop(context);
@@ -639,7 +641,7 @@ class _HomePageState extends State<HomePage> {
         ),
         SliverPadding(
           padding: _pad(wide).copyWith(top: open && items.isNotEmpty ? 8 : 0),
-          sliver: SliverList.builder(itemCount: open ? items.length : 0, itemBuilder: (_, i) => _taskItem(g, items[i], wide, draggable: true)),
+          sliver: _taskList(g, open ? items : const [], wide),
         ),
       ];
     }
@@ -659,10 +661,7 @@ class _HomePageState extends State<HomePage> {
             padding: _pad(wide).copyWith(top: wide ? 16 : 12, bottom: 16),
             sliver: SliverToBoxAdapter(child: _addBar(g, wide)),
           ),
-          SliverPadding(
-            padding: _pad(wide),
-            sliver: SliverList.builder(itemCount: pending.length, itemBuilder: (_, i) => _taskItem(g, pending[i], wide, draggable: true)),
-          ),
+          SliverPadding(padding: _pad(wide), sliver: _taskList(g, pending, wide)),
           SliverPadding(
             padding: _pad(wide),
             sliver: SliverToBoxAdapter(
@@ -690,6 +689,16 @@ class _HomePageState extends State<HomePage> {
       ),
     );
   }
+
+  /// Cards are found by key, so one that shifts keeps its unfolded note and its open menu.
+  Widget _taskList(Group g, List<Task> items, bool wide) => SliverList.builder(
+    itemCount: items.length,
+    itemBuilder: (_, i) => _taskItem(g, items[i], wide, draggable: true),
+    findChildIndexCallback: (key) {
+      final i = items.indexWhere((t) => ValueKey(t.id) == key);
+      return i < 0 ? null : i;
+    },
+  );
 
   void _edgeScroll() {
     if (_drag == null || !_scroll.hasClients) return;

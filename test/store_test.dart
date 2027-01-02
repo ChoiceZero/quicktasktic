@@ -481,6 +481,19 @@ void main() {
     expect(Task.fromInput('Leer ( https://a.com/x ).').title, 'Leer');
   });
 
+  test('quick add drops angle and square brackets and quotes around the link', () {
+    (String, String?) add(String s) {
+      final t = Task.fromInput(s);
+      return (t.title, t.url);
+    }
+
+    expect(add('Ana López <ana@example.com>'), ('Ana López', 'mailto:ana@example.com'));
+    expect(add('Ver <https://a.com/x> hoy'), ('Ver hoy', 'https://a.com/x'));
+    expect(add('<https://a.com/x>'), ('a.com/x', 'https://a.com/x'));
+    expect(add('Leer [https://a.com/x] hoy'), ('Leer hoy', 'https://a.com/x'));
+    expect(add('Leer «https://a.com/x»'), ('Leer', 'https://a.com/x'));
+  });
+
   test('a long word without spaces does not freeze the link search', () {
     final w = Stopwatch()..start();
     expect(linkMatches('a' * 50000), isEmpty);

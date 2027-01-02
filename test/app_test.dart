@@ -768,4 +768,59 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(DatePickerDialog), findsOneWidget);
   });
+
+  group('cards on a wide window', () {
+    void wide(WidgetTester tester) {
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    testWidgets('an unfolded note and an open menu survive a card added above', (tester) async {
+      wide(tester);
+      final g = store.groups.first;
+      await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
+      await tester.tap(find.text('Ver más'));
+      await tester.pumpAndSettle();
+      final t = g.tasks[1];
+      final card = find.ancestor(of: find.text(t.title), matching: find.byType(TaskCard));
+      await tester.tap(find.descendant(of: card, matching: find.byTooltip('Más')));
+      await tester.pumpAndSettle();
+
+      store.addTask(g, Task.create(title: 'Nueva')); // as when a snoozed task wakes
+      await tester.pumpAndSettle();
+      expect(find.text('Ver menos'), findsOneWidget);
+      await tester.tap(find.text('Mover a la papelera'));
+      await tester.pumpAndSettle();
+      expect(g.sectionOf(t), Section.trash);
+    });
+
+    testWidgets('a completed card that is fading out takes no more clicks', (tester) async {
+      wide(tester);
+      final g = store.groups.first;
+      await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
+      final t = g.tasks[1];
+      final card = find.ancestor(of: find.text(t.title), matching: find.byType(TaskCard));
+      await tester.tap(find.descendant(of: card, matching: find.byTooltip('Completar')));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.descendant(of: card, matching: find.byTooltip('Eliminar')), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(g.sectionOf(t), Section.done); // not trashed and then back to pending
+    });
+
+    testWidgets('another group opens at its top', (tester) async {
+      wide(tester);
+      final a = store.addGroup('Uno', 'blue'), b = store.addGroup('Dos', 'blue');
+      store.addTasks(a, [for (var i = 0; i < 50; i++) Task.create(title: 'a$i')]);
+      store.addTasks(b, [for (var i = 0; i < 50; i++) Task.create(title: 'b$i')]);
+      store.lastView = a.id;
+      await tester.pumpWidget(QuicktaskticApp(store: store, version: '1.0.0'));
+      await tester.drag(find.text('a3'), const Offset(0, -1500));
+      await tester.pumpAndSettle();
+      expect(find.text('a0'), findsNothing);
+      await tester.tap(find.text('Dos'));
+      await tester.pumpAndSettle();
+      expect(find.text('b0'), findsOneWidget);
+    });
+  });
 }
